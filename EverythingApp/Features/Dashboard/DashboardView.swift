@@ -70,6 +70,7 @@ struct DashboardView: View {
 
 private struct DashboardHeader: View {
     @Environment(LunaStore.self) private var luna
+    @State private var showShowroom = false
     var onSettings: () -> Void
 
     var body: some View {
@@ -80,11 +81,15 @@ private struct DashboardHeader: View {
 
             // Car centred on the screen; settings pinned to the right without shifting it.
             ZStack {
-                Image("CarLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 64)
+                // The 3D car turns slowly; tap for the full-screen viewer. No drag here, so
+                // it never fights the dashboard's scrolling.
+                CarModelView()
+                    .frame(width: 280, height: 112)
+                    .contentShape(.rect)
+                    .onTapGesture { showShowroom = true }
                     .accessibilityLabel("The Everything App")
+                    .accessibilityHint("Opens the 3D car")
+                    .accessibilityAddTraits(.isButton)
                 HStack {
                     Spacer()
                     Button(action: onSettings) {
@@ -123,6 +128,9 @@ private struct DashboardHeader: View {
         }
         .padding(.top, 8)
         .animation(.easeInOut(duration: 0.6), value: luna.greeting)
+        .fullScreenCover(isPresented: $showShowroom) {
+            CarShowroomView()
+        }
     }
 
     private var greeting: String {

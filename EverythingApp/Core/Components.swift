@@ -3,15 +3,29 @@ import Charts
 
 // MARK: - Surfaces
 
-/// Flat near-black card with a hairline edge.
+/// Near-black card, faintly lit from above: a barely-there gradient fill and a hairline
+/// edge that catches the light at the top and fades out towards the bottom.
 struct CardBackground: View {
     var cornerRadius: CGFloat = Theme.corner
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         shape
-            .fill(Theme.surface)
-            .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
+            .fill(LinearGradient(
+                colors: [Color(white: 0.05), Theme.surface, Color(white: 0.02)],
+                startPoint: .top,
+                endPoint: .bottom
+            ))
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.11), .white.opacity(0.04), .white.opacity(0.015)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.75
+                )
+            )
     }
 }
 

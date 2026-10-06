@@ -5,9 +5,9 @@ import SwiftUI
 /// splash car is the one accent.
 enum Theme {
     static let background = Color.black
-    static let surface = Color(white: 0.055)
-    static let surfaceRaised = Color(white: 0.09)
-    static let hairline = Color.white.opacity(0.07)
+    static let surface = Color(white: 0.035)
+    static let surfaceRaised = Color(white: 0.075)
+    static let hairline = Color.white.opacity(0.06)
 
     /// Headlight blue. Used sparingly: AI affordances, selection, focus.
     static let glow = Color(red: 0.56, green: 0.76, blue: 1.0)
@@ -19,7 +19,7 @@ enum Theme {
     static let positive = Color(red: 0.42, green: 0.86, blue: 0.6)
     static let negative = Color(red: 1.0, green: 0.45, blue: 0.45)
 
-    static let corner: CGFloat = 20
+    static let corner: CGFloat = 24
     static let spacing: CGFloat = 10
     static let gutter: CGFloat = 16
 

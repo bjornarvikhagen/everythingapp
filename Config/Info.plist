@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OpenAIAPIKey</key>
+	<string>$(OPENAI_API_KEY)</string>
+	<key>OpenAIModel</key>
+	<string>$(OPENAI_MODEL)</string>
+	<key>PortfolioHost</key>
+	<string>$(PFMANAGER_HOST)</string>
+	<key>PortfolioPassword</key>
+	<string>$(PFMANAGER_PASSWORD)</string>
+	<key>PortfolioUser</key>
+	<string>$(PFMANAGER_USER)</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>SplashCar</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
+</dict>
+</plist>

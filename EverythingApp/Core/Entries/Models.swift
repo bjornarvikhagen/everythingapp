@@ -1,0 +1,124 @@
+import Foundation
+
+// Typed shapes the LLM turns free text into. Codable because the database stores each
+// entry's payload as JSON (see EntryRecord).
+
+nonisolated struct ExerciseEntry: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var name: String
+    var sets: Int
+    var reps: Int
+    var weightKg: Double?
+
+    var volumeKg: Double { Double(sets * reps) * (weightKg ?? 0) }
+}
+
+nonisolated struct CardioEntry: Identifiable, Hashable, Codable {
+    var id = UUID()
+    /// "Run", "Ride", "Swim", ...
+    var activity: String
+    var distanceKm: Double?
+    var duration: TimeInterval?
+
+    var paceSecondsPerKm: Double? {
+        guard let distanceKm, let duration, distanceKm > 0 else { return nil }
+        return duration / distanceKm
+    }
+}
+
+nonisolated struct Workout: Hashable, Codable {
+    var title: String?
+    var exercises: [ExerciseEntry] = []
+    var cardio: [CardioEntry] = []
+
+    var totalVolumeKg: Double { exercises.reduce(0) { $0 + $1.volumeKg } }
+
+    /// "2 exercises · 10 km run"
+    var summary: String {
+        var parts: [String] = []
+        if !exercises.isEmpty {
+            parts.append(exercises.count == 1 ? exercises[0].name : "\(exercises.count) exercises")
+        }
+        for c in cardio {
+            if let d = c.distanceKm {
+                parts.append("\(Fmt.km(d)) \(c.activity.lowercased())")
+            } else if let t = c.duration {
+                parts.append("\(Fmt.duration(t)) \(c.activity.lowercased())")
+            } else {
+                parts.append(c.activity)
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+nonisolated struct FoodItem: Identifiable, Hashable, Codable {
+    var id = UUID()
+    var name: String
+    var quantity: String?
+    var kcal: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+}
+
+nonisolated struct Meal: Hashable, Codable {
+    var name: String?
+    var items: [FoodItem]
+
+    var kcal: Int { items.reduce(0) { $0 + $1.kcal } }
+    var proteinG: Double { items.reduce(0) { $0 + $1.proteinG } }
+    var carbsG: Double { items.reduce(0) { $0 + $1.carbsG } }
+    var fatG: Double { items.reduce(0) { $0 + $1.fatG } }
+}
+
+nonisolated enum EntryPayload: Hashable, Codable {
+    case workout(Workout)
+    case meal(Meal)
+    case weight(kg: Double)
+    case note(String)
+
+    var kind: EntryKind {
+        switch self {
+        case .workout: .workout
+        case .meal: .food
+        case .weight: .weight
+        case .note: .note
+        }
+    }
+}
+
+/// What the user says they're logging. `.auto` lets the structurer decide.
+nonisolated enum EntryKind: String, CaseIterable, Identifiable {
+    case auto, workout, food, weight, note
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .auto: "Auto"
+        case .workout: "Workout"
+        case .food: "Food"
+        case .weight: "Weight"
+        case .note: "Note"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .auto: "sparkles"
+        case .workout: "figure.strengthtraining.traditional"
+        case .food: "fork.knife"
+        case .weight: "scalemass"
+        case .note: "note.text"
+        }
+    }
+}
+
+nonisolated struct LogEntry: Identifiable, Hashable {
+    var id = UUID()
+    var date: Date
+    /// The original text the user typed, kept so entries can be re-structured later.
+    var rawText: String?
+    var payload: EntryPayload
+}

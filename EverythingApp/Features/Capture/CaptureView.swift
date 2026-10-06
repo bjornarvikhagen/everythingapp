@@ -1,0 +1,256 @@
+import SwiftUI
+
+/// Free-text logging: type (or dictate) anything, let the structuring service turn it
+/// into typed entries, review, save.
+struct CaptureView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(EntryStore.self) private var store
+    @Environment(\.structuringService) private var service
+
+    @State private var text = ""
+    @State private var kind: EntryKind = .auto
+    @State private var phase: Phase = .editing
+    @State private var drafts: [Draft] = []
+    @State private var savedCount = 0
+    @FocusState private var editorFocused: Bool
+
+    private enum Phase: Equatable {
+        case editing
+        case structuring
+        case review
+        case failed(String)
+    }
+
+    /// A structured entry awaiting review. The date is editable before saving.
+    private struct Draft: Identifiable {
+        let id = UUID()
+        var payload: EntryPayload
+        var date: Date
+    }
+
+    private static let examples = [
+        "2x10 34kg seated rows\n2x12 20kg lat pulldowns, and i ran 10km in 1h",
+        "had 2 eggs, oatmeal and a coffee for breakfast",
+        "weighed 82.1 kg this morning",
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    kindPicker
+                    editor
+
+                    switch phase {
+                    case .editing:
+                        examples
+                    case .structuring:
+                        StructuringIndicator()
+                    case .review:
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionLabel(title: "Structured by \(service.name)")
+                            ForEach($drafts) { $draft in
+                                EntryPreviewCard(payload: draft.payload, date: $draft.date)
+                            }
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    case .failed(let message):
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.negative)
+                    }
+                }
+                .padding(Theme.gutter)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppBackground())
+            .safeAreaInset(edge: .bottom) { actionBar }
+            .navigationTitle("Log")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .sensoryFeedback(.success, trigger: savedCount)
+        }
+        .presentationBackground(Theme.background)
+        .onAppear { editorFocused = true }
+    }
+
+    // MARK: - Pieces
+
+    private var kindPicker: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(EntryKind.allCases) { option in
+                    let selected = option == kind
+                    Button {
+                        kind = option
+                        if phase == .review { phase = .editing }
+                    } label: {
+                        Label(option.label, systemImage: option.icon)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(selected ? Color.black : Theme.textSecondary)
+                            .padding(.horizontal, 14)
+                            .frame(height: 36)
+                            .background(Capsule().fill(selected ? Color.white : Theme.surface))
+                            .overlay(Capsule().strokeBorder(selected ? .clear : Theme.hairline, lineWidth: 1))
+                    }
+                    .buttonStyle(PressableStyle())
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var editor: some View {
+        ZStack(alignment: .topLeading) {
+            if text.isEmpty {
+                Text("Describe what you did or ate. Messy is fine.\n\ne.g. 2x10 34kg seated rows, ran 10km in 1h")
+                    .foregroundStyle(Theme.textTertiary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 8)
+                    .allowsHitTesting(false)
+            }
+            TextEditor(text: $text)
+                .focused($editorFocused)
+                .scrollContentBackground(.hidden)
+                .foregroundStyle(Theme.textPrimary)
+                .frame(minHeight: 170)
+                .onChange(of: text) {
+                    if phase != .editing && phase != .structuring { phase = .editing }
+                }
+        }
+        .font(.body)
+        .card(padding: 12)
+    }
+
+    private var examples: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(title: "Try an example")
+            ForEach(Self.examples, id: \.self) { example in
+                Button {
+                    text = example
+                } label: {
+                    Text(example.replacingOccurrences(of: "\n", with: " · "))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(Theme.surface))
+                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(PressableStyle())
+            }
+        }
+    }
+
+    private var actionBar: some View {
+        Group {
+            if phase == .review {
+                HStack(spacing: 12) {
+                    Button("Edit") {
+                        withAnimation { phase = .editing }
+                        editorFocused = true
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .frame(width: 110)
+
+                    Button {
+                        save()
+                    } label: {
+                        Label(drafts.count == 1 ? "Save entry" : "Save \(drafts.count) entries", systemImage: "checkmark")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                }
+            } else {
+                Button {
+                    structure()
+                } label: {
+                    Label(phase == .structuring ? "Structuring…" : "Structure with AI", systemImage: "sparkles")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(trimmedText.isEmpty || phase == .structuring)
+            }
+        }
+        .padding(.horizontal, Theme.gutter)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(
+            LinearGradient(colors: [Theme.background.opacity(0), Theme.background], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+    }
+
+    // MARK: - Actions
+
+    private var trimmedText: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func structure() {
+        let input = trimmedText
+        guard !input.isEmpty else { return }
+        editorFocused = false
+        withAnimation { phase = .structuring }
+
+        Task {
+            do {
+                let result = try await service.structure(input, as: kind)
+                // No date in the text means now; a date in the future is capped to now.
+                let now = Date.now
+                drafts = result.map { Draft(payload: $0.payload, date: min($0.date ?? now, now)) }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+                    phase = result.isEmpty ? .failed("Couldn't find anything to log in that.") : .review
+                }
+            } catch {
+                withAnimation { phase = .failed(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func save() {
+        let rawText = trimmedText
+        store.add(drafts.map { LogEntry(date: $0.date, rawText: rawText, payload: $0.payload) })
+        savedCount += 1
+        dismiss()
+    }
+}
+
+private struct StructuringIndicator: View {
+    @State private var pulse = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                ProgressView().tint(Theme.glow)
+                Text("Structuring…")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            // Widths are fractions of the card, not the screen, so the placeholder never
+            // grows wider than its container.
+            ForEach([0.9, 0.7, 0.8], id: \.self) { fraction in
+                GeometryReader { geo in
+                    Capsule()
+                        .fill(Theme.glow.opacity(pulse ? 0.18 : 0.06))
+                        .frame(width: geo.size.width * fraction)
+                }
+                .frame(height: 10)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.8).repeatForever()) { pulse = true }
+        }
+    }
+}
+
+#Preview {
+    CaptureView()
+        .previewEnvironment()
+}

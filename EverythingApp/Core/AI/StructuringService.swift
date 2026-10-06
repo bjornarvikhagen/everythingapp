@@ -1,0 +1,28 @@
+import SwiftUI
+
+/// Turns free-form text into typed entries, for example:
+///
+///     2x10 34kg seated rows
+///     2x12 20kg lat pulldowns, and i ran 10km in 1h
+///
+/// becomes one `.workout` with two exercises and a 10 km run.
+///
+/// The UI only depends on this protocol: `OpenAIStructuringService` when an API key is
+/// configured, otherwise the offline `MockStructuringService`.
+protocol StructuringService {
+    /// Display name shown in Settings.
+    var name: String { get }
+
+    func structure(_ text: String, as kind: EntryKind) async throws -> [StructuredEntry]
+}
+
+/// One entry pulled out of the text, plus when it happened if the text said so
+/// ("tuesday last week at 18:00"). A nil date means "now".
+nonisolated struct StructuredEntry: Hashable {
+    var payload: EntryPayload
+    var date: Date?
+}
+
+extension EnvironmentValues {
+    @Entry var structuringService: any StructuringService = MockStructuringService()
+}

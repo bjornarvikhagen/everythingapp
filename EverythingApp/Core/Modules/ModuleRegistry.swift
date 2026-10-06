@@ -1,19 +1,23 @@
 import Foundation
 
-/// Every module the app knows about. The order here is the default dashboard order;
-/// users can reorder and hide modules from Settings (see `DashboardLayout`).
+/// Every module the app knows about. The order here is the default order within each
+/// section; users can reorder, hide and move modules between sections in Settings
+/// (see `DashboardLayout`).
 enum ModuleRegistry {
     static let all: [DashboardModule] = [
-        PortfolioModule.module,
+        // Training
         RunningModule.module,
-        WeeklyReviewModule.module,
-        WeightModule.module,
         WorkoutsModule.module,
-        NutritionModule.module,
+        // Today
         EnergyModule.module,
         StepsModule.module,
+        WeightModule.module,
         SleepModule.module,
         RecentLogModule.module,
+        // Money
+        PortfolioModule.module,
+        // Week
+        WeeklyReviewModule.module,
     ]
 
     static func module(id: String) -> DashboardModule? {

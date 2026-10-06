@@ -17,19 +17,27 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     DashboardHeader { showSettings = true }
 
-                    if layout.visibleModules.isEmpty {
+                    let sections = layout.visibleSections
+                    if sections.isEmpty {
                         IntegrationPlaceholder(
                             icon: "square.grid.2x2",
                             title: "Your dashboard is empty",
                             message: "Turn modules on in Settings to choose what shows here."
                         )
-                    } else {
-                        ModuleGrid(modules: layout.visibleModules)
+                    }
+                    ForEach(sections, id: \.section) { group in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(group.section.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.textSecondary)
+                                .padding(.leading, 4)
+                            ModuleGrid(modules: group.modules)
+                        }
                     }
                 }
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 24)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: layout.visibleModules.map(\.id))
+                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: layout.visibleSections.flatMap { $0.modules.map(\.id) })
             }
             .scrollIndicators(.hidden)
             .refreshable {
@@ -111,7 +119,7 @@ private struct DashboardHeader: View {
                     .foregroundStyle(Theme.textTertiary)
                 // Luna's headline replaces the stock greeting once she has written one.
                 Text(luna.greeting?.headline ?? greeting)
-                    .font(.system(size: 32, weight: .semibold))
+                    .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -143,7 +151,8 @@ private struct DashboardHeader: View {
     }
 }
 
-/// Luna's message under the title. The sparkle pulses while she writes a new one.
+/// One-line preview of Luna's message under the title; the full text is in the Briefing.
+/// The sparkle pulses while she writes a new one.
 enum DashboardRoute: Hashable {
     case briefing
     /// Progress for one exercise, by `ExerciseHistory.key`.
@@ -165,7 +174,7 @@ private struct LunaLine: View {
                     Text(message.map(Fmt.keepingNumbersTogether) ?? "Luna is catching up on the day…")
                         .font(.subheadline)
                         .foregroundStyle(message == nil ? Theme.textTertiary : Theme.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(1)
                         .multilineTextAlignment(.leading)
                         .contentTransition(.opacity)
                     if message != nil {

@@ -9,6 +9,7 @@ enum RunningModule {
         icon: "figure.run",
         tint: Theme.Tint.running,
         size: .wide,
+        section: .training,
         card: { RunningCard() },
         detail: { RunningDetail() }
     )

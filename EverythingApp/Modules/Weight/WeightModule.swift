@@ -8,7 +8,8 @@ enum WeightModule {
         subtitle: "Latest weigh-in and weekly trend",
         icon: "scalemass",
         tint: Theme.Tint.weight,
-        size: .small,
+        size: .tile,
+        section: .today,
         card: { WeightCard() },
         detail: { WeightDetail() }
     )
@@ -18,31 +19,30 @@ struct WeightCard: View {
     @Environment(EntryStore.self) private var store
 
     var body: some View {
-        let weights = store.weights
-        VStack(alignment: .leading, spacing: 6) {
-            if let latest = weights.first {
-                BigValue(text: Fmt.kg(latest.kg), size: 26)
+        if let latest = store.weights.first {
+            StatTile(value: Fmt.kg(latest.kg)) {
                 if let comparison = store.weightComparison() {
                     let delta = comparison.latest.kg - comparison.reference.kg
                     DeltaLabel(value: delta, text: "\(Fmt.signedKg(delta)) \(Self.span(comparison.reference.date, to: comparison.latest.date))", lowerIsBetter: true)
+                        .font(.caption2)
+                } else {
+                    Text(Fmt.day(latest.entry.date)).foregroundStyle(Theme.textTertiary)
                 }
-                Spacer(minLength: 8)
-                Sparkline(values: weights.prefix(10).reversed().map(\.kg), tint: Theme.Tint.weight, filled: false)
-                    .frame(height: 30)
-            } else {
-                EmptyModuleText(text: "Log a weigh-in to start your trend.")
+            }
+        } else {
+            StatTile(value: "–") {
+                Text("No weigh-ins").foregroundStyle(Theme.textTertiary)
             }
         }
     }
 }
 
 extension WeightCard {
-    /// "· 7d" when the reference really is about a week back, otherwise "since yesterday",
-    /// "since Sun 1 Feb" etc.
+    /// The real gap to the weigh-in compared against: "· 1d", "· 7d", "· 248d". Sparse
+    /// weigh-ins mean it isn't always a week.
     static func span(_ reference: Date, to latest: Date) -> String {
-        let days = latest.timeIntervalSince(reference) / 86_400
-        if (6...8).contains(days.rounded()) { return "· 7d" }
-        return Calendar.current.isDateInYesterday(reference) ? "since yesterday" : "since \(Fmt.day(reference))"
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: reference), to: Calendar.current.startOfDay(for: latest)).day ?? 0
+        return "· \(max(days, 1))d"
     }
 }
 

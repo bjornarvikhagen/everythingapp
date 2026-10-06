@@ -3,14 +3,41 @@ import SwiftUI
 enum EnergyModule {
     static let module = DashboardModule(
         id: "energy",
-        title: "Energy",
-        subtitle: "Calories burned vs eaten today",
+        title: "Energy & food",
+        subtitle: "Calories in and out, and today's macros",
         icon: "flame",
         tint: Theme.Tint.energy,
         size: .wide,
+        section: .today,
         card: { EnergyCard() },
         detail: { EnergyDetail() }
     )
+}
+
+/// Daily targets. Will move into Settings once goals are configurable.
+struct NutritionGoals {
+    var kcal = 2_400
+    var proteinG = 160.0
+    var carbsG = 260.0
+    var fatG = 80.0
+
+    static let `default` = NutritionGoals()
+}
+
+private struct DayTotals {
+    var kcal = 0
+    var protein = 0.0
+    var carbs = 0.0
+    var fat = 0.0
+
+    init(meals: [Meal]) {
+        for meal in meals {
+            kcal += meal.kcal
+            protein += meal.proteinG
+            carbs += meal.carbsG
+            fat += meal.fatG
+        }
+    }
 }
 
 struct EnergyCard: View {
@@ -19,12 +46,13 @@ struct EnergyCard: View {
     @Environment(HealthStore.self) private var health
 
     var body: some View {
-        if let estimator = profile.estimator(using: store) {
-            let today = estimator.day(.now, entries: store.entries, steps: health.steps?.today, measured: health.measuredEnergy(on: .now))
-            VStack(alignment: .leading, spacing: 12) {
+        let totals = DayTotals(meals: store.meals(on: .now).map(\.meal))
+        VStack(alignment: .leading, spacing: 12) {
+            if let estimator = profile.estimator(using: store) {
+                let today = estimator.day(.now, entries: store.entries, steps: health.steps?.today, measured: health.measuredEnergy(on: .now))
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        BigValue(text: "\(Fmt.number(Int(today.burned))) kcal")
+                        BigValue(text: "\(Fmt.number(Int(today.burned))) kcal", size: 26)
                         Text(today.isMeasured ? "burned so far · Apple Watch" : "burned so far · estimated")
                             .font(.caption)
                             .foregroundStyle(Theme.textTertiary)
@@ -39,10 +67,47 @@ struct EnergyCard: View {
                     }
                 }
                 EnergyBar(day: today)
+            } else {
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    BigValue(text: "\(Fmt.number(totals.kcal)) kcal", size: 26)
+                    Text("eaten of \(Fmt.number(NutritionGoals.default.kcal))")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                Text("Add your profile in Settings to see calories burned.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textTertiary)
             }
-        } else {
-            EmptyModuleText(text: "Add sex, age and height in Settings to estimate calories burned.")
+            MacroStrip(totals: totals)
         }
+    }
+}
+
+/// Protein, carbs and fat side by side, each with a thin bar towards today's goal.
+private struct MacroStrip: View {
+    let totals: DayTotals
+    private let goals = NutritionGoals.default
+
+    var body: some View {
+        HStack(spacing: 14) {
+            column("Protein", totals.protein, goals.proteinG)
+            column("Carbs", totals.carbs, goals.carbsG)
+            column("Fat", totals.fat, goals.fatG)
+        }
+    }
+
+    private func column(_ label: String, _ value: Double, _ goal: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(label).foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 0)
+                Text("\(Int(value))/\(Int(goal)) g").monospacedDigit().foregroundStyle(Theme.textTertiary)
+            }
+            .font(.caption2)
+            .lineLimit(1)
+            ProgressBar(progress: value / goal, tint: Theme.Tint.nutrition, height: 3)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -112,14 +177,13 @@ struct EnergyDetail: View {
     @Environment(HealthStore.self) private var health
 
     var body: some View {
-        if let estimator = profile.estimator(using: store) {
-            let days = lastSevenDays(estimator)
-            VStack(alignment: .leading, spacing: 20) {
-                EnergyCard().card()
+        VStack(alignment: .leading, spacing: 20) {
+            EnergyCard().card()
 
+            if let estimator = profile.estimator(using: store) {
                 SectionLabel(title: "Last 7 days")
                 VStack(spacing: 0) {
-                    ForEach(days.reversed()) { day in
+                    ForEach(lastSevenDays(estimator).reversed()) { day in
                         HStack {
                             Text(Fmt.day(day.date)).foregroundStyle(Theme.textSecondary)
                             Spacer()
@@ -135,7 +199,11 @@ struct EnergyDetail: View {
                     }
                 }
                 .card()
+            }
 
+            TodaysFood()
+
+            if let estimator = profile.estimator(using: store) {
                 Text("""
                 Days with Apple Watch data use its measured resting and active energy. Other days are \
                 estimates: resting \(Fmt.number(Int(estimator.bmr))) kcal/day (Mifflin–St Jeor, \(Fmt.kg(estimator.weightKg))), \
@@ -145,13 +213,6 @@ struct EnergyDetail: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.textTertiary)
             }
-        } else {
-            IntegrationPlaceholder(
-                icon: "person.crop.circle",
-                title: "Set up your profile",
-                message: "Add sex, age and height in Settings → Profile. Weight comes from your latest weigh-in.",
-                tint: Theme.Tint.energy
-            )
         }
     }
 
@@ -166,6 +227,37 @@ struct EnergyDetail: View {
         }
         .map { day in
             estimator.day(day, entries: store.entries, steps: stepsByDay[day], measured: health.measuredEnergy(on: day))
+        }
+    }
+}
+
+/// Today's meals, each editable, with what's left of the calorie goal.
+private struct TodaysFood: View {
+    @Environment(EntryStore.self) private var store
+    private let goals = NutritionGoals.default
+
+    var body: some View {
+        let meals = store.meals(on: .now)
+        let totals = DayTotals(meals: meals.map(\.meal))
+
+        VStack(alignment: .leading, spacing: 12) {
+            SectionLabel(title: "Food today · \(Fmt.number(max(goals.kcal - totals.kcal, 0))) kcal left of \(Fmt.number(goals.kcal))")
+            if meals.isEmpty {
+                IntegrationPlaceholder(
+                    icon: "fork.knife",
+                    title: "Nothing logged today",
+                    message: "Try \"had 2 eggs and a coffee for breakfast\", or snap your plate.",
+                    tint: Theme.Tint.nutrition
+                )
+            }
+            ForEach(meals, id: \.entry.id) { item in
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel(title: "\(item.meal.name ?? "Meal") · \(Fmt.time(item.entry.date))")
+                    MealSummaryView(meal: item.meal)
+                        .card()
+                        .editable(item.entry)
+                }
+            }
         }
     }
 }

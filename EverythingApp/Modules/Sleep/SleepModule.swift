@@ -8,7 +8,8 @@ enum SleepModule {
         subtitle: "Last night's sleep and the past week",
         icon: "moon.stars",
         tint: Theme.Tint.sleep,
-        size: .small,
+        size: .tile,
+        section: .today,
         card: { SleepCard() },
         detail: { SleepDetail() }
     )
@@ -18,32 +19,16 @@ struct SleepCard: View {
     @Environment(HealthStore.self) private var health
 
     var body: some View {
-        if health.status == .connected, let sleep = health.sleep {
-            VStack(alignment: .leading, spacing: 6) {
-                if let night = sleep.lastNight {
-                    BigValue(text: Fmt.duration(night.asleep), size: 26)
-                    Text("\(Fmt.time(night.bedtime)) – \(Fmt.time(night.wake))")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.textSecondary)
-                } else {
-                    BigValue(text: "–", size: 26)
-                    Text("No sleep recorded last night")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                Spacer(minLength: 8)
-                HStack(alignment: .bottom, spacing: 5) {
-                    ForEach(sleep.nights) { night in
-                        Capsule()
-                            .fill(night.id == sleep.lastNight?.id ? Theme.Tint.sleep : Theme.Tint.sleep.opacity(0.3))
-                            .frame(height: max(4, 30 * min(night.asleep / 3600, 9) / 9))
-                    }
-                }
-                .frame(height: 30, alignment: .bottom)
+        if health.status == .connected, let night = health.sleep?.lastNight {
+            StatTile(value: Fmt.duration(night.asleep)) {
+                Text("\(Fmt.time(night.bedtime))–\(Fmt.time(night.wake))")
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textTertiary)
             }
         } else {
-            HealthCardPrompt(status: health.status)
+            StatTile(value: "–") {
+                Text(health.status == .connected ? "No data" : "Connect").foregroundStyle(Theme.textTertiary)
+            }
         }
     }
 }

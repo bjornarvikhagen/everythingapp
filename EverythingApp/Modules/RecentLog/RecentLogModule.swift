@@ -8,6 +8,8 @@ enum RecentLogModule {
         icon: "list.bullet.rectangle",
         tint: Theme.Tint.log,
         size: .wide,
+        section: .today,
+        enabledByDefault: false,
         card: { RecentLogCard() },
         detail: { RecentLogDetail() }
     )

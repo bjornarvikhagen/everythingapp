@@ -1,26 +1,5 @@
 import SwiftUI
 
-/// What a Health-backed card shows before data is available. Tapping the card opens
-/// the module's detail screen, which hosts `HealthConnectPanel`.
-struct HealthCardPrompt: View {
-    let status: HealthStore.Status
-
-    var body: some View {
-        Text(message)
-            .font(.footnote)
-            .foregroundStyle(Theme.textSecondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-    }
-
-    private var message: String {
-        switch status {
-        case .unavailable: "Apple Health isn't available on this device."
-        case .failed: "Couldn't read Apple Health. Tap for details."
-        default: "Tap to connect Apple Health."
-        }
-    }
-}
-
 /// Explains the integration and asks for Health access.
 struct HealthConnectPanel: View {
     @Environment(HealthStore.self) private var health

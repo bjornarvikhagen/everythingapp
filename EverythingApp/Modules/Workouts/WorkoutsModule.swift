@@ -7,36 +7,37 @@ enum WorkoutsModule {
         subtitle: "Sessions this week and your last workout",
         icon: "figure.strengthtraining.traditional",
         tint: Theme.Tint.workouts,
-        size: .small,
+        size: .wide,
+        section: .training,
         card: { WorkoutsCard() },
         detail: { WorkoutsDetail() }
     )
 }
 
+/// One row: sessions this week, and the last workout.
 struct WorkoutsCard: View {
     @Environment(EntryStore.self) private var store
     @Environment(ProfileStore.self) private var profile
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                BigValue(text: "\(store.workoutCount())", size: 26)
-                Text("this week")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            Spacer(minLength: 8)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            BigValue(text: "\(store.workoutCount())", size: 22)
+            Text("this week")
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 12)
             if let last = store.workouts.first {
-                Text(last.workout.title ?? "Last session")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Text(([Fmt.day(last.entry.date), last.workout.summary] + kcal(last.workout)).joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(2)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(last.workout.title ?? "Last session")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(([Fmt.day(last.entry.date)] + kcal(last.workout)).joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .lineLimit(1)
             } else {
-                EmptyModuleText(text: "No workouts yet.")
+                Text("No workouts yet").font(.footnote).foregroundStyle(Theme.textTertiary)
             }
         }
     }

@@ -8,6 +8,7 @@ enum WeeklyReviewModule {
         icon: "calendar",
         tint: Theme.glow,
         size: .wide,
+        section: .week,
         card: { WeeklyReviewCard() },
         detail: { WeeklyReviewDetail() }
     )

@@ -40,23 +40,43 @@ struct ModuleCard<Content: View>: View {
     let title: String
     let icon: String
     var tint: Color = Theme.glow
+    /// Tighter chrome for third-width tiles.
+    var compact = false
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: compact ? 8 : 14) {
+            HStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(tint.opacity(0.85))
                 Text(title)
-                    .font(.footnote.weight(.medium))
+                    .font(compact ? .caption.weight(.medium) : .footnote.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
             }
             content
         }
-        .padding(18)
+        .padding(compact ? 14 : 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(CardBackground())
+    }
+}
+
+/// Content of a third-width dashboard tile: one value and one short line under it.
+struct StatTile<Caption: View>: View {
+    let value: String
+    @ViewBuilder var caption: Caption
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            BigValue(text: value, size: 22)
+            caption
+                .font(.caption2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 }
 

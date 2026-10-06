@@ -8,7 +8,8 @@ enum StepsModule {
         subtitle: "Today's steps from Apple Health",
         icon: "figure.walk",
         tint: Theme.Tint.steps,
-        size: .small,
+        size: .tile,
+        section: .today,
         card: { StepsCard() },
         detail: { StepsDetail() }
     )
@@ -19,24 +20,15 @@ struct StepsCard: View {
 
     var body: some View {
         if health.status == .connected, let steps = health.steps {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    BigValue(text: Fmt.number(steps.today), size: 26)
-                    Text("of \(Fmt.number(HealthStore.stepGoal))")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                Spacer(minLength: 0)
-                ProgressRing(
-                    progress: Double(steps.today) / Double(HealthStore.stepGoal),
-                    tint: Theme.Tint.steps,
-                    lineWidth: 5
-                )
-                .frame(width: 38, height: 38)
+            let progress = Double(steps.today) / Double(HealthStore.stepGoal)
+            StatTile(value: Fmt.number(steps.today)) {
+                Text("\(Int(progress * 100)) % of \(Fmt.number(HealthStore.stepGoal / 1000))k")
+                    .foregroundStyle(progress >= 1 ? Theme.positive : Theme.textTertiary)
             }
-            .frame(maxHeight: .infinity, alignment: .bottom)
         } else {
-            HealthCardPrompt(status: health.status)
+            StatTile(value: "–") {
+                Text(health.status == .unavailable ? "No Health" : "Connect").foregroundStyle(Theme.textTertiary)
+            }
         }
     }
 }

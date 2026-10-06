@@ -12,16 +12,36 @@ struct SettingsView: View {
                 ProfileSection()
 
                 Section {
-                    ForEach(layout.modules) { module in
-                        ModuleToggleRow(module: module)
+                    ForEach(layout.sectionOrder) { section in
+                        Label(section.title, systemImage: section.icon)
+                            .foregroundStyle(Theme.textPrimary)
                     }
-                    .onMove { layout.move(fromOffsets: $0, toOffset: $1) }
+                    .onMove { layout.moveSections(fromOffsets: $0, toOffset: $1) }
                 } header: {
-                    Text("Dashboard")
+                    Text("Section order")
                 } footer: {
-                    Text("Choose what shows on your home screen. Drag to reorder.")
+                    Text("Drag to choose which section comes first on the dashboard.")
                 }
                 .listRowBackground(Theme.surface)
+
+                ForEach(layout.sectionOrder) { section in
+                    let modules = layout.modules(in: section)
+                    if !modules.isEmpty {
+                        Section {
+                            ForEach(modules) { module in
+                                ModuleToggleRow(module: module)
+                            }
+                            .onMove { layout.move(in: section, fromOffsets: $0, toOffset: $1) }
+                        } header: {
+                            Text("Dashboard · \(section.title)")
+                        } footer: {
+                            if section == layout.sectionOrder.last {
+                                Text("Choose what shows on your home screen. Drag to reorder; long-press a module to move it to another section.")
+                            }
+                        }
+                        .listRowBackground(Theme.surface)
+                    }
+                }
 
                 Section {
                     LabeledContent("Provider", value: service.name)
@@ -243,6 +263,19 @@ private struct ModuleToggleRow: View {
             }
         }
         .tint(module.tint)
+        .contextMenu {
+            ForEach(DashboardSection.allCases) { section in
+                Button {
+                    withAnimation { layout.setSection(section, for: module) }
+                } label: {
+                    if layout.section(of: module) == section {
+                        Label("In \(section.title)", systemImage: "checkmark")
+                    } else {
+                        Text("Move to \(section.title)")
+                    }
+                }
+            }
+        }
     }
 }
 

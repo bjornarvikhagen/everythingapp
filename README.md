@@ -30,10 +30,10 @@ Design/         source SVGs for the car artwork
 ## Adding a module
 
 1. Create `Modules/<Name>/<Name>Module.swift` with a card view and a detail view.
-2. Expose `static let module = DashboardModule(id:title:subtitle:icon:tint:size:card:detail:)`.
+2. Expose `static let module = DashboardModule(id:title:subtitle:icon:tint:size:section:card:detail:)`. `size` is `.wide`, `.small` (two per row) or `.tile` (three per row, one stat); `section` is Training, Today, Money or Week.
 3. Add it to `ModuleRegistry.all`.
 
-It then shows on the dashboard and as a toggle in Settings; existing layouts get it appended at the end.
+It then shows on the dashboard under its section and as a toggle in Settings, where modules can be reordered within a section or long-pressed to move to another section. Existing layouts get new modules appended.
 
 ## Logging
 
@@ -56,7 +56,7 @@ Entries are stored with SwiftData (`EntryRecord`, payload as JSON so models evol
 
 ## Energy
 
-Settings → Profile holds sex, age and height; weight comes from the latest weigh-in. On days with Apple Watch data the Energy module uses Health's measured resting and active energy; otherwise it estimates (Mifflin–St Jeor resting, MET-based workouts, ~0.5 kcal/kg/km for steps, without double counting logged runs).
+Settings → Profile holds sex, age and height; weight comes from the latest weigh-in. On days with Apple Watch data the Energy & food module uses Health's measured resting and active energy; otherwise it estimates (Mifflin–St Jeor resting, MET-based workouts, ~0.5 kcal/kg/km for steps, without double counting logged runs).
 
 ## Portfolio and markets
 

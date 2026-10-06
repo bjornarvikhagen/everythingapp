@@ -8,6 +8,7 @@ enum PortfolioModule {
         icon: "chart.line.uptrend.xyaxis",
         tint: Theme.Tint.portfolio,
         size: .wide,
+        section: .money,
         card: { PortfolioCard() },
         detail: { PortfolioDetail() }
     )

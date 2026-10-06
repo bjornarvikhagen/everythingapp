@@ -82,9 +82,9 @@ private struct DashboardHeader: View {
 
             // Car centred on the screen; settings pinned to the right without shifting it.
             ZStack {
-                // The 3D car turns slowly; tap for the full-screen viewer. No drag here, so
-                // it never fights the dashboard's scrolling.
-                CarModelView()
+                // A pre-rendered turntable clip of the 3D car; tap for the live 3D viewer.
+                // No drag here, so it never fights the dashboard's scrolling.
+                CarTurntableView()
                     .frame(width: 280, height: 112)
                     .contentShape(.rect)
                     .onTapGesture { showShowroom = true }

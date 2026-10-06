@@ -1,73 +1,67 @@
 import RealityKit
 import SwiftUI
 
-/// The 3D sports car (`Resources/Models/sports-car.usdz`), normalised to a 1 m length and
-/// centred. `spins` turns it slowly; `interactive` adds drag-to-orbit and pinch-to-zoom.
-/// Falls back to the 2D logo if the model can't be loaded.
+/// The live 3D sports car (`Resources/Models/sports-car.usdz`) for the full-screen viewer:
+/// drag to orbit, pinch to zoom. Falls back to the 2D logo if the model can't be loaded.
+/// The dashboard header uses `CarTurntableView` instead: running RealityKit there all the
+/// time made the dashboard stutter.
 struct CarModelView: View {
-    var spins = true
-    var interactive = false
     /// Initial yaw, so the car starts in a front three-quarter view.
     var startAngle: Float = -.pi / 5
 
     @State private var failed = false
-    @State private var spinSubscription: EventSubscription?
-
-    private static let modelName = "sports-car"
-    /// Radians per second.
-    private static let spinSpeed: Float = 0.35
 
     var body: some View {
         if failed {
             Image("CarLogo").resizable().scaledToFit()
-        } else if interactive {
-            scene.realityViewCameraControls(.orbit)
         } else {
-            scene
+            RealityView { content in
+                content.camera = .virtual
+
+                guard let car = await CarModelCache.car() else {
+                    failed = true
+                    return
+                }
+                let pivot = Entity()
+                pivot.addChild(car)
+                pivot.orientation = simd_quatf(angle: startAngle, axis: [0, 1, 0])
+                content.add(pivot)
+                content.cameraTarget = pivot
+
+                // Soft key light from above-front for highlights on the lacquer.
+                let key = DirectionalLight()
+                key.light.intensity = 2_500
+                key.look(at: .zero, from: [0.6, 1.2, 1], relativeTo: nil)
+                content.add(key)
+            }
+            .realityViewCameraControls(.orbit)
         }
     }
+}
 
-    private var scene: some View {
-        RealityView { content in
-            content.camera = .virtual
+/// Loads and normalises the 9 MB model once (longest side 1 m, centred); every view gets
+/// a cheap clone instead of reloading it.
+@MainActor
+enum CarModelCache {
+    private static var template: Entity?
+    private static var loading: Task<Entity?, Never>?
 
-            guard let car = try? await Entity(named: Self.modelName) else {
-                failed = true
-                return
-            }
-
-            // Normalise: longest side 1 m, centred on the origin.
-            let bounds = car.visualBounds(relativeTo: nil)
-            let scale = 1 / max(bounds.extents.x, bounds.extents.y, bounds.extents.z, 0.001)
-            car.scale = .init(repeating: scale)
-            car.position = -bounds.center * scale
-
-            // Spin a pivot rather than the car so the centring offset stays put.
-            let pivot = Entity()
-            pivot.addChild(car)
-            pivot.orientation = simd_quatf(angle: startAngle, axis: [0, 1, 0])
-            content.add(pivot)
-            content.cameraTarget = pivot
-
-            // Soft key light from above-front for highlights on the lacquer.
-            let key = DirectionalLight()
-            key.light.intensity = 2_500
-            key.look(at: .zero, from: [0.6, 1.2, 1], relativeTo: nil)
-            content.add(key)
-
-            if !interactive {
-                let camera = PerspectiveCamera()
-                camera.camera.fieldOfViewInDegrees = 30
-                camera.look(at: [0, -0.02, 0], from: [0, 0.26, 1.12], relativeTo: nil)
-                content.add(camera)
-            }
-
-            if spins {
-                spinSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
-                    pivot.orientation *= simd_quatf(angle: Self.spinSpeed * Float(event.deltaTime), axis: [0, 1, 0])
-                }
+    static func car() async -> Entity? {
+        if let template { return template.clone(recursive: true) }
+        if loading == nil {
+            loading = Task {
+                guard let model = try? await Entity(named: "sports-car") else { return nil }
+                let bounds = model.visualBounds(relativeTo: nil)
+                let scale = 1 / max(bounds.extents.x, bounds.extents.y, bounds.extents.z, 0.001)
+                model.scale = .init(repeating: scale)
+                model.position = -bounds.center * scale
+                let normalised = Entity()
+                normalised.addChild(model)
+                return normalised
             }
         }
+        template = await loading?.value
+        return template?.clone(recursive: true)
     }
 }
 
@@ -78,7 +72,7 @@ struct CarShowroomView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
-            CarModelView(spins: false, interactive: true)
+            CarModelView()
                 .ignoresSafeArea()
 
             HStack {

@@ -54,23 +54,23 @@ nonisolated enum Fmt {
     /// Swaps the spaces inside amounts ("NOK 84 482", "82.1 kg") for non-breaking ones, so
     /// free text (e.g. from the LLM) never wraps in the middle of a number.
     static func keepingNumbersTogether(_ text: String) -> String {
-        let nbsp = "\u{00A0}"
-        let rules = [
-            #"(?<=\d)[ \x{202F}](?=\d{3}(?!\d))"#,                           // 84 482
-            #"(?<=\b(?:NOK|kr|USD|EUR))\s+(?=[+\-−]?\d)"#,                   // NOK 84
-            #"(?<=\d)\s+(?=(?:NOK|kr|kg|km|kcal|min|g|h)\b|%)"#,              // 82.1 kg
-        ]
         var result = text
-        for pattern in rules {
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+        for regex in numberSpacing {
             result = regex.stringByReplacingMatches(
                 in: result,
                 range: NSRange(result.startIndex..., in: result),
-                withTemplate: nbsp
+                withTemplate: "\u{00A0}"
             )
         }
         return result
     }
+
+    /// Compiled once: this runs on every render of Luna's text.
+    private static let numberSpacing: [NSRegularExpression] = [
+        #"(?<=\d)[ \x{202F}](?=\d{3}(?!\d))"#,                           // 84 482
+        #"(?<=\b(?:NOK|kr|USD|EUR))\s+(?=[+\-−]?\d)"#,                   // NOK 84
+        #"(?<=\d)\s+(?=(?:NOK|kr|kg|km|kcal|min|g|h)\b|%)"#,              // 82.1 kg
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
 
     static func time(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)

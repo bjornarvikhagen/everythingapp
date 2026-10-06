@@ -68,6 +68,8 @@ nonisolated struct PortfolioClient {
 
     var host: String { baseURL.host() ?? baseURL.absoluteString }
 
+    /// Runs off the main actor: the response is ~500 KB with ~1 200 dated rows.
+    @concurrent
     func fetch() async throws -> PortfolioSnapshot {
         var request = URLRequest(url: baseURL.appending(path: "api/state"))
         // Generous: fly.dev machines can take a few seconds to wake up.
@@ -183,13 +185,19 @@ private nonisolated struct StateDTO: Decodable {
         return formatter
     }()
 
-    /// Accepts ISO 8601 timestamps (with or without fractional seconds) and plain days.
+    // Formatters are expensive to create; parsing ~1 200 dates with fresh ones took ~0.5 s.
+    private static let isoFractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private static let iso = ISO8601DateFormatter()
+
+    /// Accepts plain days ("2026-10-05") and ISO 8601 timestamps, with or without
+    /// fractional seconds.
     private static func parseDate(_ string: String) -> Date? {
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: string) { return date }
-        iso.formatOptions = [.withInternetDateTime]
-        if let date = iso.date(from: string) { return date }
-        return dayFormatter.date(from: string)
+        if string.count == 10 { return dayFormatter.date(from: string) }
+        return isoFractional.date(from: string) ?? iso.date(from: string)
     }
 }

@@ -39,6 +39,18 @@ struct RootView: View {
     @State private var showSplash = true
 
     var body: some View {
+        #if DEBUG
+        if TurntableExporter.isRequested {
+            TurntableExporter().frame(width: 280, height: 112)
+        } else {
+            app
+        }
+        #else
+        app
+        #endif
+    }
+
+    private var app: some View {
         ZStack {
             DashboardView()
             if showSplash {

@@ -1,0 +1,134 @@
+name: EverythingApp CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test iOS app
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      PROJECT: EverythingApp.xcodeproj
+      SCHEME: EverythingApp
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      # The shared scheme currently has no test targets. Enable this step's
+      # output automatically when test targets or test plans are added to it.
+      - name: Detect configured tests
+        id: tests
+        run: |
+          python3 <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          path = Path(os.environ["PROJECT"]) / "xcshareddata/xcschemes" / (os.environ["SCHEME"] + ".xcscheme")
+          scheme = ET.parse(path).getroot()
+          testables = scheme.findall("./TestAction/Testables/TestableReference")
+          plans = scheme.findall("./TestAction/TestPlans/TestPlanReference")
+          enabled = any(test.get("skipped", "NO") != "YES" for test in testables) or bool(plans)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"enabled={str(enabled).lower()}\n")
+          if not enabled:
+              print("::notice::No tests are configured in the shared scheme. CI will check the app build.")
+          PY
+
+      - name: Build for iOS Simulator
+        run: |
+          mkdir -p build
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Build.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/build.log
+
+      - name: Choose an available iPhone simulator
+        if: steps.tests.outputs.enabled == 'true'
+        id: simulator
+        run: |
+          python3 <<'PY'
+          import json
+          import os
+          import subprocess
+
+          def version(value):
+              return tuple(int(part) for part in value.split(".")[:2])
+
+          sdk = version(subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip())
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"], text=True))["devices"]
+          candidates = []
+          for runtime, entries in devices.items():
+              if ".iOS-" not in runtime:
+                  continue
+              runtime_version = version(runtime.split(".iOS-", 1)[1].replace("-", "."))
+              if runtime_version > sdk:
+                  continue
+              for device in entries:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      candidates.append((runtime_version, device["name"], device["udid"]))
+          if not candidates:
+              raise SystemExit("No available iPhone simulator matches the selected Xcode SDK.")
+          runtime_version, name, udid = max(candidates)
+          print(f"Using {name} on iOS {'.'.join(map(str, runtime_version))}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"udid={udid}\n")
+          PY
+
+      - name: Run tests
+        if: steps.tests.outputs.enabled == 'true'
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/tests.log
+
+      - name: Upload build and test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: everythingapp-diagnostics
+          path: |
+            build/*.log
+            build/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

@@ -126,6 +126,10 @@ struct EntryEditor: View {
 private struct WorkoutFields: View {
     @Binding var workout: Workout
 
+    static func intAsDouble(_ binding: Binding<Int?>) -> Binding<Double?> {
+        Binding(get: { binding.wrappedValue.map(Double.init) }, set: { binding.wrappedValue = $0.map { Int($0.rounded()) } })
+    }
+
     private static let activities = ["Run", "Ride", "Swim", "Walk", "Row", "Other"]
 
     var body: some View {
@@ -178,6 +182,17 @@ private struct WorkoutFields: View {
                                 set: { session.duration = $0.map { $0 * 60 } }
                             ))
                         }
+                    }
+                    if session.activity == "Run" {
+                        Picker("Type", selection: $session.runType) {
+                            Text("Not set").tag(RunType?.none)
+                            ForEach(RunType.allCases) { Text($0.label).tag(RunType?.some($0)) }
+                        }
+                    }
+                    HStack(spacing: 12) {
+                        LabeledField("Avg HR") { DecimalField(value: Self.intAsDouble($session.avgHeartRate)) }
+                        LabeledField("Max HR") { DecimalField(value: Self.intAsDouble($session.maxHeartRate)) }
+                        LabeledField("Climb m") { DecimalField(value: $session.elevationGainM) }
                     }
                 }
                 .padding(.vertical, 4)

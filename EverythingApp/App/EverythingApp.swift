@@ -9,6 +9,7 @@ struct EverythingApp: App {
     @State private var luna = LunaStore()
     @State private var profile = ProfileStore()
     @State private var market = MarketStore()
+    @State private var reviews = WeeklyReviewStore()
 
     var body: some Scene {
         WindowGroup {
@@ -20,6 +21,7 @@ struct EverythingApp: App {
                 .environment(luna)
                 .environment(profile)
                 .environment(market)
+                .environment(reviews)
                 .environment(\.structuringService, OpenAIStructuringService.fromBundle() ?? MockStructuringService())
                 .preferredColorScheme(.dark)
                 .tint(Theme.glow)
@@ -49,6 +51,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active {
+                store.reload()  // picks up entries saved by Siri / Shortcuts or iCloud
                 Task {
                     async let healthRefresh: Void = health.refresh()
                     async let portfolioRefresh: Void = portfolio.refresh()

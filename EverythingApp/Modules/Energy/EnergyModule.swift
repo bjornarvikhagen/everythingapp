@@ -20,12 +20,12 @@ struct EnergyCard: View {
 
     var body: some View {
         if let estimator = profile.estimator(using: store) {
-            let today = estimator.day(.now, entries: store.entries, steps: health.steps?.today)
+            let today = estimator.day(.now, entries: store.entries, steps: health.steps?.today, measured: health.measuredEnergy(on: .now))
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         BigValue(text: "\(Fmt.number(Int(today.burned))) kcal")
-                        Text("burned so far today")
+                        Text(today.isMeasured ? "burned so far · Apple Watch" : "burned so far · estimated")
                             .font(.caption)
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -63,7 +63,13 @@ private struct EnergyBar: View {
     let day: EnergyEstimator.DayEnergy
 
     private var segments: [(label: String, value: Double, color: Color)] {
-        [
+        if day.isMeasured {
+            return [
+                ("Resting", day.resting, Color.white.opacity(0.28)),
+                ("Active", day.active, Theme.Tint.workouts),
+            ]
+        }
+        return [
             ("Resting", day.resting, Color.white.opacity(0.28)),
             ("Steps", day.steps, Theme.Tint.steps),
             ("Training", day.training, Theme.Tint.workouts),
@@ -131,9 +137,10 @@ struct EnergyDetail: View {
                 .card()
 
                 Text("""
-                Estimates. Resting: \(Fmt.number(Int(estimator.bmr))) kcal/day (Mifflin–St Jeor, \(Fmt.kg(estimator.weightKg))). \
-                Training uses activity METs; steps come from Apple Health. Logged runs and walks aren't \
-                counted again as steps. Today only counts the hours so far.
+                Days with Apple Watch data use its measured resting and active energy. Other days are \
+                estimates: resting \(Fmt.number(Int(estimator.bmr))) kcal/day (Mifflin–St Jeor, \(Fmt.kg(estimator.weightKg))), \
+                training from activity METs, steps from Apple Health; logged runs and walks aren't \
+                counted again as steps.
                 """)
                 .font(.footnote)
                 .foregroundStyle(Theme.textTertiary)
@@ -158,7 +165,7 @@ struct EnergyDetail: View {
             calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: .now))
         }
         .map { day in
-            estimator.day(day, entries: store.entries, steps: stepsByDay[day])
+            estimator.day(day, entries: store.entries, steps: stepsByDay[day], measured: health.measuredEnergy(on: day))
         }
     }
 }

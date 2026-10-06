@@ -62,6 +62,24 @@ struct WorkoutsDetail: View {
                     tint: Theme.Tint.workouts
                 )
             }
+            let exercises = store.exerciseHistories
+            if !exercises.isEmpty {
+                SectionLabel(title: "Exercises")
+                VStack(spacing: 0) {
+                    ForEach(exercises) { history in
+                        NavigationLink(value: DashboardRoute.exercise(history.key)) {
+                            ExerciseRow(history: history)
+                        }
+                        .buttonStyle(.plain)
+                        if history.id != exercises.last?.id {
+                            Divider().overlay(Theme.hairline)
+                        }
+                    }
+                }
+                .card()
+                SectionLabel(title: "Sessions")
+            }
+
             ForEach(store.workouts, id: \.entry.id) { item in
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(title: "\(Fmt.day(item.entry.date)) · \(Fmt.time(item.entry.date))")

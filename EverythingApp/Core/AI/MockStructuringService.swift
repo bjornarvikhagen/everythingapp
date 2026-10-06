@@ -7,8 +7,12 @@ struct MockStructuringService: StructuringService {
     var name: String { "Mock (offline)" }
     var latency: Duration = .milliseconds(900)
 
-    func structure(_ text: String, as kind: EntryKind) async throws -> [StructuredEntry] {
+    /// Can't see photos; a photo-only log becomes a note.
+    func structure(_ text: String, images: [Data], as kind: EntryKind) async throws -> [StructuredEntry] {
         try await Task.sleep(for: latency)
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return images.isEmpty ? [] : [StructuredEntry(payload: .note("Photo (the offline mock can't read photos)"))]
+        }
         return payloads(from: text, as: kind).map { StructuredEntry(payload: $0) }
     }
 

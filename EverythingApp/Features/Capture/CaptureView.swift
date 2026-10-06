@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// Free-text logging: type (or dictate) anything, let the structuring service turn it
-/// into typed entries, review, save.
+/// Free-text (and photo) logging: type, dictate or snap anything, let the structuring
+/// service turn it into typed entries, review, save.
 struct CaptureView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(EntryStore.self) private var store
+    @Environment(HealthStore.self) private var health
     @Environment(\.structuringService) private var service
 
     @State private var text = ""
+    @State private var photo: PhotoAttachment?
     @State private var kind: EntryKind = .auto
     @State private var phase: Phase = .editing
     @State private var drafts: [Draft] = []
@@ -49,6 +51,11 @@ struct CaptureView: View {
                     case .review:
                         VStack(alignment: .leading, spacing: 10) {
                             SectionLabel(title: "Structured by \(service.name)")
+                            if !newRecords.isEmpty {
+                                Label("New record: \(newRecords.joined(separator: ", "))", systemImage: "trophy.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Theme.Tint.running)
+                            }
                             ForEach($drafts) { $draft in
                                 EntryPreviewCard(payload: draft.payload, date: $draft.date)
                             }
@@ -107,7 +114,7 @@ struct CaptureView: View {
     private var editor: some View {
         ZStack(alignment: .topLeading) {
             if text.isEmpty {
-                Text("Describe what you did or ate. Messy is fine.\n\ne.g. 2x10 34kg seated rows, ran 10km in 1h")
+                Text("Describe what you did or ate, or snap your plate. Messy is fine.\n\ne.g. 2x10 34kg seated rows, ran 10km in 1h")
                     .foregroundStyle(Theme.textTertiary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 8)
@@ -123,6 +130,20 @@ struct CaptureView: View {
                 }
         }
         .font(.body)
+        // Photo controls sit in the editor's bottom corner: a thumbnail once attached.
+        .overlay(alignment: .bottomTrailing) {
+            Group {
+                if let photo {
+                    PhotoThumbnail(photo: photo) { self.photo = nil }
+                } else {
+                    PhotoButton(photo: $photo)
+                }
+            }
+            .padding(4)
+        }
+        .onChange(of: photo) {
+            if phase != .editing && phase != .structuring { phase = .editing }
+        }
         .card(padding: 12)
     }
 
@@ -173,7 +194,7 @@ struct CaptureView: View {
                     Label(phase == .structuring ? "Structuring…" : "Structure with AI", systemImage: "sparkles")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(trimmedText.isEmpty || phase == .structuring)
+                .disabled((trimmedText.isEmpty && photo == nil) || phase == .structuring)
             }
         }
         .padding(.horizontal, Theme.gutter)
@@ -185,6 +206,19 @@ struct CaptureView: View {
         )
     }
 
+    /// Running records the drafts would set, checked against every logged and Health run.
+    private var newRecords: [String] {
+        let draftEntries = drafts.map { LogEntry(date: $0.date, payload: $0.payload) }
+        let draftRunIDs = Set(draftEntries.flatMap { entry -> [String] in
+            guard case .workout(let workout) = entry.payload else { return [] }
+            return workout.cardio.map(\.id.uuidString)
+        })
+        guard !draftRunIDs.isEmpty else { return [] }
+        let history = RunHistory(entries: store.entries + draftEntries, healthRuns: health.runs)
+        return history.runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records)
+            .map { $0 == "Longest run" || $0 == "Fastest pace" ? $0.lowercased() : "\($0) PR" }
+    }
+
     // MARK: - Actions
 
     private var trimmedText: String {
@@ -193,13 +227,14 @@ struct CaptureView: View {
 
     private func structure() {
         let input = trimmedText
-        guard !input.isEmpty else { return }
+        let images = photo.map { [$0.jpeg] } ?? []
+        guard !input.isEmpty || !images.isEmpty else { return }
         editorFocused = false
         withAnimation { phase = .structuring }
 
         Task {
             do {
-                let result = try await service.structure(input, as: kind)
+                let result = try await service.structure(input, images: images, as: kind)
                 // No date in the text means now; a date in the future is capped to now.
                 let now = Date.now
                 drafts = result.map { Draft(payload: $0.payload, date: min($0.date ?? now, now)) }

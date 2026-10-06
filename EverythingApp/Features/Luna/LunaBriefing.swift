@@ -13,6 +13,8 @@ struct LunaBriefing {
     var lastPortfolioTotal: Double?
     var previousMessage: String?
     var estimator: EnergyEstimator?
+    var measuredToday: MeasuredEnergy?
+    var healthRuns: [HealthRun] = []
     var topStories: [NewsStory] = []
     var marketStories: [NewsStory] = []
 
@@ -34,6 +36,8 @@ struct LunaBriefing {
         lines += portfolioSection
         lines.append("")
         lines += trainingSection
+        lines.append("")
+        lines += runningSection
         lines.append("")
         lines += bodySection
         lines.append("")
@@ -121,6 +125,20 @@ struct LunaBriefing {
         return lines
     }
 
+    private var runningSection: [String] {
+        let history = RunHistory(entries: entries, healthRuns: healthRuns)
+        guard let last = history.runs.first else { return ["RUNNING: no runs yet."] }
+        var line = "- Last run \(Fmt.day(last.date)): \(Fmt.km(last.distanceKm))"
+        if let duration = last.duration { line += " in \(Fmt.clock(duration))" }
+        if let pace = last.pace { line += " (\(Fmt.pace(pace)))" }
+        if !last.records.isEmpty { line += " — new record: \(last.records.joined(separator: ", "))" }
+        return [
+            "RUNNING",
+            "- This week: \(Fmt.km(history.distance(in: RunHistory.week(offset: 0)))); last week: \(Fmt.km(history.distance(in: RunHistory.week(offset: -1))))",
+            line,
+        ]
+    }
+
     private var bodySection: [String] {
         var lines = ["BODY & DAY"]
 
@@ -173,11 +191,13 @@ struct LunaBriefing {
 
     private var energySection: [String] {
         guard let estimator else { return ["ENERGY: profile not set up, so no calorie estimates."] }
-        let today = estimator.day(now, entries: entries, steps: steps?.today)
+        let today = estimator.day(now, entries: entries, steps: steps?.today, measured: measuredToday)
         let balance = today.balance < 0 ? "\(Int(-today.balance)) kcal deficit" : "\(Int(today.balance)) kcal surplus"
         return [
             "ENERGY (estimates)",
-            "- Burned so far today: \(Int(today.burned)) kcal (resting \(Int(today.resting)), steps \(Int(today.steps)), training \(Int(today.training)))",
+            today.isMeasured
+                ? "- Burned so far today (Apple Watch): \(Int(today.burned)) kcal (resting \(Int(today.resting)), active \(Int(today.active)))"
+                : "- Burned so far today (estimate): \(Int(today.burned)) kcal (resting \(Int(today.resting)), steps \(Int(today.steps)), training \(Int(today.training)))",
             "- Eaten today: \(today.eaten) kcal, so a \(balance) so far",
             "- Resting burn: \(Int(estimator.bmr)) kcal/day at \(Fmt.kg(estimator.weightKg))",
         ]

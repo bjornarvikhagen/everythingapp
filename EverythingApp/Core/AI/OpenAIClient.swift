@@ -19,20 +19,25 @@ struct OpenAIClient {
         return client
     }
 
+    /// `images` are JPEG data sent alongside the user message.
     func json<Reply: Decodable>(
         _ type: Reply.Type,
         system: String,
         user: String,
+        images: [Data] = [],
         schemaName: String,
         schema: [String: Any],
         reasoningEffort: String = "low"
     ) async throws -> Reply {
+        let userContent: Any = images.isEmpty ? user : [["type": "input_text", "text": user]] + images.map {
+            ["type": "input_image", "image_url": "data:image/jpeg;base64,\($0.base64EncodedString())"]
+        }
         let body: [String: Any] = [
             "model": model,
             "reasoning": ["effort": reasoningEffort],
             "input": [
                 ["role": "system", "content": system],
-                ["role": "user", "content": user],
+                ["role": "user", "content": userContent],
             ],
             "text": [
                 "format": [

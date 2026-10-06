@@ -77,10 +77,10 @@ extension PortfolioSnapshot {
             invested: 650_000, previousClose: daily[daily.count - 2].value,
             intraday: intraday, daily: daily,
             holdings: [
-                Holding(id: 1, name: "Global Index Fund", kind: "fund", account: "ASK", value: 612_400, cost: 480_000, dayChange: 0.0081),
-                Holding(id: 2, name: "Tech Fund", kind: "fund", account: "IKZ", value: 184_250, cost: 160_000, dayChange: -0.0124),
-                Holding(id: 3, name: "Bitcoin", kind: "crypto", account: nil, value: 86_100, cost: 50_000, dayChange: 0.0342),
-                Holding(id: 4, name: "Cash", kind: "cash", account: nil, value: 28_000, cost: nil, dayChange: nil),
+                Holding(id: 1, name: "Global Index Fund", kind: "fund", account: "ASK", value: 612_400, dayChange: 0.0081),
+                Holding(id: 2, name: "Tech Fund", kind: "fund", account: "IKZ", value: 184_250, dayChange: -0.0124),
+                Holding(id: 3, name: "Bitcoin", kind: "crypto", account: nil, value: 86_100, dayChange: 0.0342),
+                Holding(id: 4, name: "Cash", kind: "cash", account: nil, value: 28_000, dayChange: nil),
             ]
         )
     }

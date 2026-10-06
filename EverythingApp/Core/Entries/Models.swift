@@ -19,11 +19,24 @@ nonisolated struct CardioEntry: Identifiable, Hashable, Codable {
     var activity: String
     var distanceKm: Double?
     var duration: TimeInterval?
+    // Optional detail, mostly for runs. Optional so entries saved before these existed
+    // still decode.
+    var runType: RunType?
+    var avgHeartRate: Int?
+    var maxHeartRate: Int?
+    var elevationGainM: Double?
 
     var paceSecondsPerKm: Double? {
         guard let distanceKm, let duration, distanceKm > 0 else { return nil }
         return duration / distanceKm
     }
+}
+
+nonisolated enum RunType: String, Codable, CaseIterable, Identifiable {
+    case easy, long, tempo, intervals, race, recovery
+
+    var id: String { rawValue }
+    var label: String { rawValue.capitalized }
 }
 
 nonisolated struct Workout: Hashable, Codable {
@@ -115,7 +128,7 @@ nonisolated enum EntryKind: String, CaseIterable, Identifiable {
     }
 }
 
-nonisolated struct LogEntry: Identifiable, Hashable {
+nonisolated struct LogEntry: Identifiable, Hashable, Codable {
     var id = UUID()
     var date: Date
     /// The original text the user typed, kept so entries can be re-structured later.

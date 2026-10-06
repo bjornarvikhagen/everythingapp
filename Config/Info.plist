@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>ICloudSync</key>
+	<string>$(ICLOUD_SYNC)</string>
 	<key>OpenAIAPIKey</key>
 	<string>$(OPENAI_API_KEY)</string>
 	<key>OpenAIModel</key>
@@ -12,6 +14,10 @@
 	<string>$(PFMANAGER_PASSWORD)</string>
 	<key>PortfolioUser</key>
 	<string>$(PFMANAGER_USER)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

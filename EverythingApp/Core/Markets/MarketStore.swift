@@ -7,7 +7,6 @@ nonisolated struct MarketQuote: Codable, Equatable, Identifiable {
     var label: String
     var price: Double
     var previousClose: Double
-    var time: Date
 
     var id: String { symbol }
     /// Change since the previous close, as a fraction.
@@ -85,7 +84,6 @@ private nonisolated enum YahooChart {
             let regularMarketPrice: Double?
             let chartPreviousClose: Double?
             let previousClose: Double?
-            let regularMarketTime: TimeInterval?
         }
         let chart: Chart
     }
@@ -110,8 +108,7 @@ private nonisolated enum YahooChart {
             symbol: symbol,
             label: label,
             price: price,
-            previousClose: previous,
-            time: meta.regularMarketTime.map(Date.init(timeIntervalSince1970:)) ?? .now
+            previousClose: previous
         )
     }
 }

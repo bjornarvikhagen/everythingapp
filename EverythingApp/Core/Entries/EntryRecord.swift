@@ -6,13 +6,15 @@ import SwiftData
 /// The typed payload is stored as JSON rather than as SwiftData relationships, so
 /// `Workout`, `Meal` etc. can evolve freely without schema migrations. `kind` is kept
 /// as its own column so entries can be filtered without decoding.
+///
+/// CloudKit-compatible: no unique constraints and a default for every attribute.
 @Model
 final class EntryRecord {
-    @Attribute(.unique) var id: UUID
-    var date: Date
+    var id: UUID = UUID()
+    var date: Date = Date.now
     var rawText: String?
-    var kind: String
-    var payload: Data
+    var kind: String = ""
+    var payload: Data = Data()
 
     init(_ entry: LogEntry) throws {
         id = entry.id

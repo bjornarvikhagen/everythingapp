@@ -51,6 +51,7 @@ struct DashboardView: View {
             .navigationDestination(for: DashboardRoute.self) { route in
                 switch route {
                 case .briefing: BriefingView()
+                case .exercise(let key): ExerciseProgressView(key: key)
                 }
             }
             .navigationDestination(for: String.self) { id in
@@ -145,6 +146,8 @@ private struct DashboardHeader: View {
 /// Luna's message under the title. The sparkle pulses while she writes a new one.
 enum DashboardRoute: Hashable {
     case briefing
+    /// Progress for one exercise, by `ExerciseHistory.key`.
+    case exercise(String)
 }
 
 private struct LunaLine: View {

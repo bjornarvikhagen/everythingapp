@@ -11,6 +11,7 @@
 		EA0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EA0000000000000000000012 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
 		EA0000000000000000000013 /* EverythingApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = EverythingApp.entitlements; sourceTree = "<group>"; };
+		EA0000000000000000000014 /* EverythingApp-iCloud.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "EverythingApp-iCloud.entitlements"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -55,6 +56,7 @@
 				EA0000000000000000000012 /* App.xcconfig */,
 				EA0000000000000000000010 /* Info.plist */,
 				EA0000000000000000000013 /* EverythingApp.entitlements */,
+				EA0000000000000000000014 /* EverythingApp-iCloud.entitlements */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -235,13 +237,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = Config/EverythingApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Everything App";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a meal so it can be logged with calorie estimates.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Everything App reads your steps and sleep to show them on your dashboard.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Debug builds can write sample steps and sleep so you can try the app in the simulator.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -271,13 +273,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = Config/EverythingApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Everything App";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a meal so it can be logged with calorie estimates.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Everything App reads your steps and sleep to show them on your dashboard.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Debug builds can write sample steps and sleep so you can try the app in the simulator.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

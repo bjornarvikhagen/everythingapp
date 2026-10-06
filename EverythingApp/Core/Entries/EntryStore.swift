@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import Observation
 import OSLog
@@ -12,6 +13,7 @@ final class EntryStore {
 
     @ObservationIgnored private let container: ModelContainer?
     @ObservationIgnored private let logger = Logger(subsystem: "EverythingApp", category: "EntryStore")
+    @ObservationIgnored private var remoteChanges: NSObjectProtocol?
 
     /// In-memory only. Used by previews.
     init(entries: [LogEntry] = []) {
@@ -19,15 +21,19 @@ final class EntryStore {
         self.entries = entries.sorted { $0.date > $1.date }
     }
 
-    /// Backed by a SwiftData database.
+    /// Backed by a SwiftData database. With the iCloud entitlement (see `ICLOUD_SYNC` in
+    /// App.xcconfig) SwiftData syncs it through CloudKit; otherwise it stays on device.
     init(container: ModelContainer) {
         self.container = container
-        let descriptor = FetchDescriptor<EntryRecord>(sortBy: [SortDescriptor(\.date, order: .reverse)])
-        do {
-            entries = try container.mainContext.fetch(descriptor).compactMap(\.entry)
-        } catch {
-            entries = []
-            logger.error("Loading entries failed: \(error)")
+        entries = []
+        reload()
+
+        // Changes merged in from iCloud: re-read so they show up.
+        remoteChanges = NotificationCenter.default.addObserver(
+            forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Delivered on the main queue (see `queue:` above).
+            MainActor.assumeIsolated { self?.reload() }
         }
     }
 
@@ -43,8 +49,25 @@ final class EntryStore {
         }
     }
 
-    func add(_ payloads: [EntryPayload], rawText: String?, date: Date = .now) {
-        add(payloads.map { LogEntry(date: date, rawText: rawText, payload: $0) })
+    /// Re-reads the database: after iCloud sync, or entries saved by Siri / Shortcuts.
+    func reload() {
+        guard let context = container?.mainContext else { return }
+        let descriptor = FetchDescriptor<EntryRecord>(sortBy: [SortDescriptor(\.date, order: .reverse)])
+        do {
+            let loaded = try context.fetch(descriptor).compactMap(\.entry)
+            if loaded != entries { entries = loaded }
+        } catch {
+            logger.error("Loading entries failed: \(error)")
+        }
+    }
+
+    /// Adds entries whose ids aren't already logged (restoring a backup). Returns how many.
+    @discardableResult
+    func merge(_ incoming: [LogEntry]) -> Int {
+        let known = Set(entries.map(\.id))
+        let new = incoming.filter { !known.contains($0.id) }
+        if !new.isEmpty { add(new) }
+        return new.count
     }
 
     /// Entries may be back-dated, so the list is re-sorted rather than prepended to.

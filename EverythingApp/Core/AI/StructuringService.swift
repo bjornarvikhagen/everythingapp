@@ -13,7 +13,14 @@ protocol StructuringService {
     /// Display name shown in Settings.
     var name: String { get }
 
-    func structure(_ text: String, as kind: EntryKind) async throws -> [StructuredEntry]
+    /// `images`: JPEG photos to read alongside the text, e.g. a plate of food.
+    func structure(_ text: String, images: [Data], as kind: EntryKind) async throws -> [StructuredEntry]
+}
+
+extension StructuringService {
+    func structure(_ text: String, as kind: EntryKind) async throws -> [StructuredEntry] {
+        try await structure(text, images: [], as: kind)
+    }
 }
 
 /// One entry pulled out of the text, plus when it happened if the text said so

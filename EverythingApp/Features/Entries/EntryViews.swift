@@ -133,9 +133,11 @@ struct WorkoutSummaryView: View {
                 }
                 .font(.subheadline)
                 .monospacedDigit()
-                if let pace = session.paceSecondsPerKm {
-                    Text("Pace \(Fmt.pace(pace))")
+                let details = Self.details(session)
+                if !details.isEmpty {
+                    Text(details)
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(Theme.textTertiary)
                 }
             }
@@ -157,6 +159,17 @@ struct WorkoutSummaryView: View {
         if workout.totalVolumeKg > 0 {
             parts.append("Volume \(Fmt.kg(workout.totalVolumeKg))")
         }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "Tempo · 4:48 /km · avg 158 bpm · ↑ 85 m"
+    static func details(_ session: CardioEntry) -> String {
+        var parts: [String] = []
+        if let type = session.runType { parts.append(type.label) }
+        if let pace = session.paceSecondsPerKm { parts.append(Fmt.pace(pace)) }
+        if let hr = session.avgHeartRate { parts.append("avg \(hr) bpm") }
+        if let max = session.maxHeartRate { parts.append("max \(max)") }
+        if let up = session.elevationGainM { parts.append("↑ \(Int(up)) m") }
         return parts.joined(separator: " · ")
     }
 

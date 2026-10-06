@@ -4,7 +4,7 @@ import Observation
 /// The user's body profile, used for energy estimates. Persisted to UserDefaults.
 @Observable
 final class ProfileStore {
-    struct Profile: Codable, Equatable {
+    nonisolated struct Profile: Codable, Equatable {
         var sex: Sex?
         var birthYear: Int?
         var heightCm: Int?

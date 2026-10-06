@@ -107,15 +107,21 @@ nonisolated struct EnergyEstimator {
         var steps: Double
         var training: Double
         var eaten: Int
+        /// Active energy measured by Apple Watch. When present it replaces the steps +
+        /// training estimates, and `resting` is the Watch's basal reading.
+        var measuredActive: Double?
 
         var id: Date { date }
-        var burned: Double { resting + steps + training }
+        var isMeasured: Bool { measuredActive != nil }
+        var active: Double { measuredActive ?? steps + training }
+        var burned: Double { resting + active }
         /// Negative is a deficit.
         var balance: Double { Double(eaten) - burned }
     }
 
-    /// Energy for one day. Today's resting energy only counts the hours elapsed so far.
-    func day(_ date: Date, entries: [LogEntry], steps: Int?, now: Date = .now) -> DayEnergy {
+    /// Energy for one day. Uses Apple Watch measurements when given; otherwise estimates,
+    /// where today's resting energy only counts the hours elapsed so far.
+    func day(_ date: Date, entries: [LogEntry], steps: Int?, measured: MeasuredEnergy? = nil, now: Date = .now) -> DayEnergy {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: date)
         let sameDay = entries.filter { calendar.isDate($0.date, inSameDayAs: date) }
@@ -136,10 +142,11 @@ nonisolated struct EnergyEstimator {
 
         return DayEnergy(
             date: start,
-            resting: bmr * elapsed,
+            resting: measured?.basal ?? bmr * elapsed,
             steps: 0.5 * weightKg * walkedKm,
             training: workouts.map(activeKcal).reduce(0, +),
-            eaten: eaten
+            eaten: eaten,
+            measuredActive: measured?.active
         )
     }
 }

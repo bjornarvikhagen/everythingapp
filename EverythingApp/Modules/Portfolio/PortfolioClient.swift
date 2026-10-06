@@ -16,7 +16,6 @@ nonisolated struct PortfolioSnapshot: Codable {
         var kind: String
         var account: String?
         var value: Double
-        var cost: Double?
         /// Change since the previous close, as a fraction. Nil for cash.
         var dayChange: Double?
     }
@@ -121,7 +120,6 @@ private nonisolated struct StateDTO: Decodable {
         let account: String?
         let units: Double?
         let price: Double?
-        let cost: Double?
         let prev: Price?
         let savedEstimate: Price?
     }
@@ -155,7 +153,7 @@ private nonisolated struct StateDTO: Decodable {
             }
             return PortfolioSnapshot.Holding(
                 id: h.id, name: h.name, kind: h.kind, account: h.account,
-                value: value, cost: h.cost, dayChange: change
+                value: value, dayChange: change
             )
         }
         .sorted { $0.value > $1.value }

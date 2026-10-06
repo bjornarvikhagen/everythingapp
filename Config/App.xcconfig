@@ -7,6 +7,15 @@ OPENAI_MODEL = gpt-6-luna
 //   OPENAI_API_KEY = sk-...
 // Without it the app falls back to the offline mock structurer.
 OPENAI_API_KEY =
+
+// iCloud sync (SwiftData + CloudKit). Needs a paid Apple Developer account: free
+// Personal Teams can't sign the iCloud entitlement. Set to YES (here or in
+// Secrets.xcconfig) to sign with Config/EverythingApp-iCloud.entitlements.
+ICLOUD_SYNC = NO
+ENTITLEMENTS_NO = Config/EverythingApp.entitlements
+ENTITLEMENTS_YES = Config/EverythingApp-iCloud.entitlements
+CODE_SIGN_ENTITLEMENTS = $(ENTITLEMENTS_$(ICLOUD_SYNC))
+
 // Portfolio source (pfmanager). Host without https://, since xcconfig treats "//" as a comment.
 // Set PFMANAGER_HOST / _USER / _PASSWORD in Secrets.xcconfig; without them the
 // portfolio module shows a setup hint.

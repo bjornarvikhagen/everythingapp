@@ -5,7 +5,7 @@ import Charts
 
 /// Near-black card, faintly lit from above: a barely-there gradient fill and a hairline
 /// edge that catches the light at the top and fades out towards the bottom.
-struct CardBackground: View {
+private struct CardBackground: View {
     var cornerRadius: CGFloat = Theme.corner
 
     var body: some View {

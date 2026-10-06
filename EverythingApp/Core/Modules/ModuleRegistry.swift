@@ -5,6 +5,8 @@ import Foundation
 enum ModuleRegistry {
     static let all: [DashboardModule] = [
         PortfolioModule.module,
+        RunningModule.module,
+        WeeklyReviewModule.module,
         WeightModule.module,
         WorkoutsModule.module,
         NutritionModule.module,

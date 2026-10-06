@@ -9,11 +9,18 @@ extension View {
             .environment(HealthStore())
             .environment(PortfolioStore(snapshot: .sample))
             .environment(MarketStore(preview: [
-                MarketQuote(symbol: "^SP500-45", label: "S&P 500 IT", price: 7453.73, previousClose: 7400.24, time: .now),
-                MarketQuote(symbol: "^NDX", label: "Nasdaq 100", price: 31076.44, previousClose: 30807.93, time: .now),
-                MarketQuote(symbol: "BTC-USD", label: "BTC", price: 86274, previousClose: 85750, time: .now),
-                MarketQuote(symbol: "SOL-USD", label: "SOL", price: 120.35, previousClose: 120.75, time: .now),
+                MarketQuote(symbol: "^SP500-45", label: "S&P 500 IT", price: 7453.73, previousClose: 7400.24),
+                MarketQuote(symbol: "^NDX", label: "Nasdaq 100", price: 31076.44, previousClose: 30807.93),
+                MarketQuote(symbol: "BTC-USD", label: "BTC", price: 86274, previousClose: 85750),
+                MarketQuote(symbol: "SOL-USD", label: "SOL", price: 120.35, previousClose: 120.75),
             ]))
+            .environment(WeeklyReviewStore(preview: .init(
+                weekStart: .now.addingTimeInterval(-7 * 86_400), weekEnd: .now,
+                headline: "A strong pulling week",
+                summary: "Three sessions, up from two, and seated rows climbed 4 kg.",
+                highlights: ["3 sessions, up from 2", "Seated rows PR: 38 kg"],
+                createdAt: .now
+            )))
             .environment(ProfileStore(preview: .init(sex: .male, birthYear: 1996, heightCm: 182, weightKg: 82)))
             .environment(LunaStore(preview: .init(
                 headline: "Rows are climbing",

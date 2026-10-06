@@ -33,6 +33,7 @@ enum Theme {
         static let sleep = Color(red: 0.6, green: 0.62, blue: 0.96)
         static let log = Color(white: 0.75)
         static let energy = Color(red: 0.98, green: 0.8, blue: 0.46)
+        static let running = Color(red: 1.0, green: 0.55, blue: 0.36)
     }
 }
 

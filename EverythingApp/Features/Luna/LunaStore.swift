@@ -63,8 +63,6 @@ final class LunaStore {
         self.greeting = greeting
     }
 
-    var isEnabled: Bool { client != nil }
-
     /// Writes a new greeting if the current one is stale, the log changed, or `force` is set.
     func refresh(entries: EntryStore, portfolio: PortfolioStore, health: HealthStore, profile: ProfileStore, force: Bool = false) async {
         guard let client, !isThinking else { return }
@@ -88,6 +86,8 @@ final class LunaStore {
             lastPortfolioTotal: memory.lastPortfolioTotal,
             previousMessage: memory.greeting?.message,
             estimator: profile.estimator(using: entries),
+            measuredToday: health.measuredEnergy(on: .now),
+            healthRuns: health.runs,
             topStories: news?.top ?? [],
             marketStories: news?.markets ?? []
         )

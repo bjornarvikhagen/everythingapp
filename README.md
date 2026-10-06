@@ -1,22 +1,30 @@
 # The Everything App
 
-A modular SwiftUI dashboard for your life: portfolio, weight, training, food, sleep and more, plus a "log anything" box that turns free text into structured entries.
+A modular SwiftUI dashboard for your life: portfolio, training, food, body weight, energy, sleep and steps, with Luna (an LLM) writing a daily markets greeting, a markets briefing and a weekly review, and a "log anything" box that turns free text or a photo into structured entries.
 
-Open `EverythingApp.xcodeproj` in Xcode 26 and run on an iPhone simulator (iOS 17+).
+Requires Xcode 26 and iOS 18+. Copy `Config/Secrets.example.xcconfig` to `Config/Secrets.xcconfig` (git-ignored), fill it in, open `EverythingApp.xcodeproj` and run.
 
 ## Layout
 
 ```
 EverythingApp/
-  App/            entry point, root view (splash → dashboard), preview helpers
+  App/          entry point, root view (splash → dashboard), preview helpers
   Core/
-    Theme.swift, Components.swift, Formatters.swift   design system
-    Modules/      DashboardModule, ModuleRegistry, DashboardLayout (order + visibility, persisted)
-    Entries/      typed models (Workout, Meal, …), EntryStore, sample data
-    AI/           StructuringService protocol + offline mock
-  Features/       Dashboard, Capture (log anything), Settings, Splash, shared entry views
-  Modules/        one folder per dashboard module
-  Resources/      asset catalog (splash car, app icon, colours)
+    Theme, Components, Formatters   design system
+    Modules/    DashboardModule, ModuleRegistry, DashboardLayout (order + visibility)
+    Entries/    models, EntryStore (SwiftData), EntryRecord, Backup, sample data
+    AI/         OpenAIClient, StructuringService (OpenAI + offline mock)
+    Energy/     EnergyEstimator, ProfileStore
+    Health/     HealthStore (steps, sleep, Apple Watch energy)
+    Markets/    MarketStore (ticker tape prices)
+    News/       FTNews (Financial Times RSS)
+  Features/     Dashboard, Capture (log screen, photo, Siri intent), Car (3D model),
+                Entries (rows, editor), Luna (greeting, briefing, weekly review),
+                Settings, Splash
+  Modules/      one folder per dashboard module
+  Resources/    asset catalog, Models/sports-car.usdz
+Config/         App.xcconfig, Info.plist, entitlements, Secrets template
+Design/         source SVGs for the car artwork
 ```
 
 ## Adding a module
@@ -25,46 +33,40 @@ EverythingApp/
 2. Expose `static let module = DashboardModule(id:title:subtitle:icon:tint:size:card:detail:)`.
 3. Add it to `ModuleRegistry.all`.
 
-It then shows up on the dashboard and as a toggle in Settings. Existing users get it appended to their layout.
+It then shows on the dashboard and as a toggle in Settings; existing layouts get it appended at the end.
+
+## Logging
+
+- **In the app:** "Log anything" accepts text and/or a photo (camera or library). The LLM returns typed entries (workout, meal, weight, note) with dates resolved from phrases like "tuesday last week at 18:00". Review, adjust the date, save.
+- **Siri, Shortcuts, Action Button:** the "Log anything" App Shortcut ("Log in Everything App") asks what to log and saves it without opening the app.
+- **Editing:** tap an entry on a detail screen to edit it; long-press for Edit / Delete.
 
 ## Data
 
-Logged entries are stored on-device with SwiftData (`Core/Entries/EntryRecord.swift`). Each entry's typed payload is saved as JSON, so changing `Workout`, `Meal` etc. needs no database migration. Tap an entry in a detail screen to edit it (date, exercises, sets, food…); long-press for Edit / Delete. Sample data (`SampleData.swift`) is only used by SwiftUI previews.
+Entries are stored with SwiftData (`EntryRecord`, payload as JSON so models evolve without migrations). The schema is CloudKit-compatible:
 
-## Portfolio
+- **Backup:** Settings → Data → Export backup writes one JSON file (entries + profile), e.g. to iCloud Drive. Import merges by id.
+- **iCloud sync:** set `ICLOUD_SYNC = YES` (App.xcconfig or Secrets.xcconfig) to sign with `Config/EverythingApp-iCloud.entitlements`. Needs a paid Apple Developer account; free Personal Teams can't sign iCloud.
 
-`Modules/Portfolio/PortfolioClient.swift` reads `/api/state` from pfmanager (HTTP basic auth). Set these in `Config/Secrets.xcconfig`:
+## Luna
 
-```
-PFMANAGER_HOST = pfmanager-bjornar.fly.dev
-PFMANAGER_USER = …
-PFMANAGER_PASSWORD = …
-```
-
-Only the host goes in the setting, because xcconfig treats `//` as a comment. The last snapshot is cached, so the card shows a value instantly on launch. It then refreshes on launch, when the app returns to the foreground, on pull-to-refresh, and when the detail screen opens.
+- **Greeting** (dashboard header, two-line preview): general, markets-led, from FT top and markets headlines. Rewritten hourly, after logging, or on pull-to-refresh.
+- **Markets briefing** (tap the preview): one or two FT market stories retold in Luna's words, with links.
+- **Weekly review** (module): training, PRs, weight, energy balance, sleep, steps and portfolio for the week; optional Sunday 19:00 reminder in Settings.
 
 ## Energy
 
-Settings → Profile holds sex, age and height; weight comes from the latest weigh-in, with a fallback in the profile. `Core/Energy/EnergyEstimator.swift` estimates resting burn with Mifflin–St Jeor, workouts with activity METs (runs, rides and walks scaled by speed; strength time estimated from sets × reps), and steps at about 0.5 kcal/kg/km. Logged runs and walks aren't counted again as steps. The Energy module shows burned vs eaten, and workout cards show a kcal estimate.
+Settings → Profile holds sex, age and height; weight comes from the latest weigh-in. On days with Apple Watch data the Energy module uses Health's measured resting and active energy; otherwise it estimates (Mifflin–St Jeor resting, MET-based workouts, ~0.5 kcal/kg/km for steps, without double counting logged runs).
+
+## Portfolio and markets
+
+- `PortfolioClient` reads pfmanager's `/api/state` (basic auth, `PFMANAGER_*` settings). The last snapshot is cached.
+- The ticker tape uses Yahoo Finance's public chart endpoint; edit `MarketStore.watchlist` to change symbols.
 
 ## Apple Health
 
-`Core/Health/HealthStore.swift` reads 7 days of steps and sleep with HealthKit (read-only). The Steps and Sleep modules show a connect prompt until access is granted, and data refreshes on launch, when the app returns to the foreground, and on pull-to-refresh.
+Steps, sleep and Watch energy are read-only. The simulator's Health app is empty: in debug builds, Settings → Apple Health → "Add sample Health data" writes a week of samples.
 
-The simulator's Health app starts empty. In debug builds, Settings → Apple Health → "Add sample Health data" writes a week of steps and sleep.
+## Secrets
 
-To run on a real iPhone, pick your team under Signing & Capabilities. The HealthKit entitlement is already in `Config/EverythingApp.entitlements`.
-
-## LLM structuring
-
-The capture screen only talks to `StructuringService`. `OpenAIStructuringService` calls the OpenAI Responses API with a strict JSON schema, so replies always decode into typed entries. The model is set in `Config/App.xcconfig` (`OPENAI_MODEL`, default `gpt-6-luna`).
-
-The key goes in `Config/Secrets.xcconfig`, which is git-ignored:
-
-```
-OPENAI_API_KEY = sk-...
-```
-
-Without a key, the app falls back to `MockStructuringService`, a regex stand-in that works offline. Settings shows which provider is active.
-
-The key is embedded in the app's Info.plist. That's fine for a personal build, but for anything you distribute, route requests through your own backend instead.
+The OpenAI key and pfmanager login are injected into Info.plist at build time, so they're inside the app binary. Fine for a personal build; route through your own backend before distributing.

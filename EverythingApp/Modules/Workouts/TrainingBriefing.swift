@@ -1,7 +1,9 @@
 import Foundation
 
 enum TrainingBriefing {
-    static var module: ModuleBriefing { ModuleBriefing(daily: { daily($0) }, weekly: { weekly($0) }) }
+    static var module: ModuleBriefing {
+        ModuleBriefing(daily: { daily($0) + consistencyDaily($0) }, weekly: { weekly($0) + consistencyWeekly($0) })
+    }
 
     private static func workouts(_ c: BriefingContext, in interval: DateInterval? = nil) -> [(Date, Workout)] {
         c.entries.compactMap { entry -> (Date, Workout)? in
@@ -64,5 +66,27 @@ enum TrainingBriefing {
             lines.append("- New personal bests: " + records.joined(separator: "; "))
         }
         return lines
+    }
+
+    // MARK: Consistency (training days across runs, gym and other cardio)
+
+    static func consistencyDaily(_ c: BriefingContext) -> [String] {
+        let calendar = c.training.calendar
+        guard !calendar.days.isEmpty else { return [] }
+        let lastWeek = DateInterval(start: c.now.addingTimeInterval(-7 * 86_400), end: c.now)
+        return [
+            "CONSISTENCY",
+            "- Trained \(calendar.activeDays(in: lastWeek)) of the last 7 days; weekly streak (\(TrainingCalendar.streakDays)+ days a week): \(calendar.weekStreak(minDays: TrainingCalendar.streakDays, now: c.now)) weeks",
+        ]
+    }
+
+    static func consistencyWeekly(_ c: BriefingContext) -> [String] {
+        let calendar = c.training.calendar
+        guard !calendar.days.isEmpty else { return [] }
+        return [
+            "CONSISTENCY",
+            "- Training days: \(calendar.activeDays(in: c.week)) (week before: \(calendar.activeDays(in: c.previousWeek)))",
+            "- Weekly streak: \(calendar.weekStreak(minDays: TrainingCalendar.streakDays, now: c.week.end.addingTimeInterval(-1))) weeks; longest ever \(calendar.longestWeekStreak(minDays: TrainingCalendar.streakDays, now: c.now))",
+        ]
     }
 }

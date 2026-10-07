@@ -20,6 +20,9 @@ struct TrainingCalendar {
         return calendar
     }()
 
+    /// A week counts towards the streak with this many training days.
+    static let streakDays = 2
+
     /// Keyed by start of day.
     let days: [Date: Day]
 

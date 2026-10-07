@@ -77,6 +77,11 @@ nonisolated struct Workout: Hashable, Codable {
 
     var totalVolumeKg: Double { exercises.reduce(0) { $0 + $1.volumeKg } }
 
+    /// Only runs: shown under Running, not Workouts.
+    var isRunOnly: Bool {
+        exercises.isEmpty && !cardio.isEmpty && cardio.allSatisfy { $0.activity == .run }
+    }
+
     /// "2 exercises · 10 km run"
     var summary: String {
         var parts: [String] = []

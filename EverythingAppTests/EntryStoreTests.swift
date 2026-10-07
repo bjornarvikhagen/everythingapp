@@ -96,3 +96,18 @@ struct BackupTests {
         #expect(restored.goals?.weeklyRunKm == 25)
     }
 }
+
+@Suite("Workouts vs runs")
+struct WorkoutSplitTests {
+    @Test func plainRunsLiveUnderRunningOnly() {
+        let run = TestData.loggedRun(at: TestData.evening(daysAgo: 1), km: 5, seconds: 1800)
+        let gym = TestData.lift("Rows", sets: 3, reps: 10, kg: 30, daysAgo: 2)
+        let ride = LogEntry(date: TestData.evening(daysAgo: 3), payload: .workout(Workout(cardio: [CardioEntry(activity: .ride, distanceKm: 20)])))
+        let mixed = LogEntry(date: TestData.evening(daysAgo: 4), payload: .workout(Workout(
+            exercises: [ExerciseEntry(name: "Squats", sets: 3, reps: 5, weightKg: 60)],
+            cardio: [CardioEntry(activity: .run, distanceKm: 3)]
+        )))
+        let store = EntryStore(entries: [run, gym, ride, mixed])
+        #expect(store.nonRunWorkouts.map(\.entry.id) == [gym.id, ride.id, mixed.id])
+    }
+}

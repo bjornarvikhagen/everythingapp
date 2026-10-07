@@ -143,6 +143,11 @@ struct RunningDetail: View {
                 TrainingLoadCard(load: training.load())
             }
 
+            if !training.calendar.days.isEmpty {
+                SectionLabel(title: "Consistency")
+                ConsistencySection()
+            }
+
             if !history.records.isEmpty {
                 SectionLabel(title: "Personal records")
                 VStack(spacing: 0) {

@@ -3,8 +3,8 @@ import SwiftUI
 enum WorkoutsModule {
     static let module = DashboardModule(
         id: "workouts",
-        title: "Training",
-        subtitle: "Sessions this week and your last workout",
+        title: "Workouts",
+        subtitle: "Gym and other sessions this week (runs live under Running)",
         icon: "figure.strengthtraining.traditional",
         tint: Theme.Tint.workouts,
         size: .wide,
@@ -22,12 +22,12 @@ struct WorkoutsCard: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            BigValue(text: "\(store.workoutCount())", size: 22)
+            BigValue(text: "\(store.nonRunWorkoutCount())", size: 22)
             Text("this week")
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
             Spacer(minLength: 12)
-            if let last = store.workouts.first {
+            if let last = store.nonRunWorkouts.first {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(last.workout.title ?? "Last session")
                         .font(.footnote.weight(.semibold))
@@ -57,11 +57,11 @@ struct WorkoutsDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if store.workouts.isEmpty {
+            if store.nonRunWorkouts.isEmpty {
                 IntegrationPlaceholder(
-                    icon: "figure.run",
+                    icon: "figure.strengthtraining.traditional",
                     title: "No workouts yet",
-                    message: "Tap \"Log anything\" on the dashboard and describe your session.",
+                    message: "Log a gym session, ride or swim and it shows up here. Runs live under Running.",
                     tint: Theme.Tint.workouts
                 )
             }
@@ -83,7 +83,7 @@ struct WorkoutsDetail: View {
                 SectionLabel(title: "Sessions")
             }
 
-            ForEach(store.workouts, id: \.entry.id) { item in
+            ForEach(store.nonRunWorkouts, id: \.entry.id) { item in
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(title: "\(Fmt.day(item.entry.date)) · \(Fmt.time(item.entry.date))")
                     WorkoutSummaryView(workout: item.workout)

@@ -1,23 +1,4 @@
-import Charts
 import SwiftUI
-
-enum ConsistencyModule {
-    static let module = DashboardModule(
-        id: "consistency",
-        title: "Consistency",
-        subtitle: "Training days heatmap and weekly streaks",
-        icon: "square.grid.3x3.fill",
-        tint: Theme.Tint.running,
-        size: .wide,
-        section: .training,
-        briefing: ConsistencyBriefing.module,
-        card: { ConsistencyCard() },
-        detail: { ConsistencyDetail() }
-    )
-
-    /// A week counts towards the streak with this many training days.
-    static let streakDays = 2
-}
 
 extension TrainingCalendar.Day {
     static let gym = Theme.Tint.weight.opacity(0.8)
@@ -80,18 +61,22 @@ struct Heatmap: View {
     }
 }
 
-struct ConsistencyCard: View {
+/// Training days at a glance in the Running detail: days in the last 30, the weekly
+/// streak and half a year of training days (runs, gym and other cardio).
+struct ConsistencySection: View {
     @Environment(TrainingStore.self) private var training
 
     var body: some View {
         let calendar = training.calendar
         let last30 = DateInterval(start: Date.now.addingTimeInterval(-30 * 86_400), end: .now)
-        VStack(alignment: .leading, spacing: 10) {
+        let streak = calendar.weekStreak(minDays: TrainingCalendar.streakDays)
+        let longest = calendar.longestWeekStreak(minDays: TrainingCalendar.streakDays)
+
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 BigValue(text: "\(calendar.activeDays(in: last30))", size: 26)
                 Text("days in the last 30").font(.footnote).foregroundStyle(Theme.textSecondary)
                 Spacer(minLength: 4)
-                let streak = calendar.weekStreak(minDays: ConsistencyModule.streakDays)
                 if streak > 0 {
                     Label("\(streak) wk streak", systemImage: "flame.fill")
                         .font(.caption.weight(.medium))
@@ -100,81 +85,23 @@ struct ConsistencyCard: View {
                 }
             }
             Heatmap(calendar: calendar, weeks: 26)
-        }
-    }
-}
-
-struct ConsistencyDetail: View {
-    @Environment(TrainingStore.self) private var training
-
-    var body: some View {
-        let calendar = training.calendar
-        let thisMonth = Calendar.current.dateInterval(of: .month, for: .now)!
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: Theme.spacing) {
-                stat("\(calendar.weekStreak(minDays: ConsistencyModule.streakDays))", "week streak")
-                stat("\(calendar.longestWeekStreak(minDays: ConsistencyModule.streakDays))", "longest")
-                stat("\(calendar.activeDays(in: thisMonth))", "this month")
-            }
-
-            SectionLabel(title: "Last year")
-            ScrollView(.horizontal) {
-                Heatmap(calendar: calendar, weeks: 53, cell: 13)
-                    .padding(.vertical, 2)
-            }
-            .scrollIndicators(.hidden)
-            .defaultScrollAnchor(.trailing)
-            .card()
-
             HStack(spacing: 14) {
                 legend(Theme.Tint.running, "Run")
                 legend(TrainingCalendar.Day.gym, "Gym")
-                legend(TrainingCalendar.Day.otherCardioColor, "Other cardio")
+                legend(TrainingCalendar.Day.otherCardioColor, "Other")
+                Spacer(minLength: 0)
+                if longest > 0 { Text("Longest \(longest) wk") }
             }
-            .font(.caption)
+            .font(.caption2)
             .foregroundStyle(Theme.textSecondary)
-
-            SectionLabel(title: "When you train, last 12 weeks")
-            WeekdayChart(counts: calendar.weekdayCounts(weeks: 12))
-                .card()
-
-            Text("A week counts towards the streak with \(ConsistencyModule.streakDays) or more training days. This week keeps last week's streak alive until it gets there.")
-                .font(.footnote)
-                .foregroundStyle(Theme.textTertiary)
         }
-    }
-
-    private func stat(_ value: String, _ caption: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            BigValue(text: value, size: 26)
-            Text(caption).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 14)
+        .card()
     }
 
     private func legend(_ color: Color, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 11, height: 11)
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 9, height: 9)
             Text(label)
         }
-    }
-}
-
-private struct WeekdayChart: View {
-    let counts: [Int]
-    private let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-    var body: some View {
-        Chart(Array(counts.enumerated()), id: \.offset) { index, count in
-            BarMark(x: .value("Day", names[index]), y: .value("Days", count))
-                .cornerRadius(4)
-                .foregroundStyle(Theme.Tint.running.opacity(count == counts.max() ? 1 : 0.4))
-        }
-        .chartYAxis(.hidden)
-        .chartXAxis {
-            AxisMarks { AxisValueLabel().foregroundStyle(Theme.textTertiary) }
-        }
-        .frame(height: 120)
     }
 }

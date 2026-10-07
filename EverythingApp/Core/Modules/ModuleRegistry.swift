@@ -9,7 +9,6 @@ enum ModuleRegistry {
         RunningModule.module,
         PlanModule.module,
         WorkoutsModule.module,
-        ConsistencyModule.module,
         // Today
         EnergyModule.module,
         StepsModule.module,

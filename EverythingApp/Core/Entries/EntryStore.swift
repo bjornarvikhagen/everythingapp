@@ -169,8 +169,13 @@ final class EntryStore {
         }
     }
 
-    func workoutCount(sinceStartOfWeekContaining date: Date = .now) -> Int {
+    /// Workouts other than plain runs (gym, mixed sessions, rides, swims…), newest first.
+    var nonRunWorkouts: [(entry: LogEntry, workout: Workout)] {
+        workouts.filter { !$0.workout.isRunOnly }
+    }
+
+    func nonRunWorkoutCount(sinceStartOfWeekContaining date: Date = .now) -> Int {
         guard let start = Calendar.current.dateInterval(of: .weekOfYear, for: date)?.start else { return 0 }
-        return workouts.filter { $0.entry.date >= start }.count
+        return nonRunWorkouts.filter { $0.entry.date >= start }.count
     }
 }

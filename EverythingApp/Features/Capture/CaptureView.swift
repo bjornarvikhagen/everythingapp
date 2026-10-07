@@ -10,11 +10,18 @@ struct CaptureView: View {
 
     @State private var text = ""
     @State private var photo: PhotoAttachment?
-    @State private var kind: EntryKind = .auto
+    @State private var kind: EntryKind
     @State private var phase: Phase = .editing
     @State private var drafts: [Draft] = []
     @State private var savedCount = 0
     @FocusState private var editorFocused: Bool
+    /// Logging for an earlier day: entries without a date of their own go there.
+    private let day: Date?
+
+    init(kind: EntryKind = .auto, day: Date? = nil) {
+        _kind = State(initialValue: kind)
+        self.day = day.flatMap { Calendar.current.isDateInToday($0) ? nil : $0 }
+    }
 
     private enum Phase: Equatable {
         case editing
@@ -72,7 +79,7 @@ struct CaptureView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) { actionBar }
-            .navigationTitle("Log")
+            .navigationTitle(day.map { "Log for \(Fmt.dayInSentence($0))" } ?? "Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -236,7 +243,7 @@ struct CaptureView: View {
                 let result = try await service.structure(input, images: images, as: kind)
                 // No date in the text means now; a date in the future is capped to now.
                 let now = Date.now
-                drafts = result.map { Draft(payload: $0.payload, date: min($0.date ?? now, now)) }
+                drafts = result.map { Draft(payload: $0.payload, date: Self.date(for: $0.date, on: day, now: now)) }
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
                     phase = result.isEmpty ? .failed("Couldn't find anything to log in that.") : .review
                 }
@@ -244,6 +251,18 @@ struct CaptureView: View {
                 withAnimation { phase = .failed(error.localizedDescription) }
             }
         }
+    }
+
+    /// Where an entry lands. Normally its own date, or now. When adding to an earlier day,
+    /// anything the structurer put on today ("breakfast" → today 08:00) moves to that day,
+    /// keeping its time; no time at all means midday.
+    static func date(for structured: Date?, on day: Date?, now: Date) -> Date {
+        let calendar = Calendar.current
+        guard let day else { return min(structured ?? now, now) }
+        guard let structured else { return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day }
+        guard calendar.isDate(structured, inSameDayAs: now) else { return min(structured, now) }
+        let time = calendar.dateComponents([.hour, .minute], from: structured)
+        return calendar.date(bySettingHour: time.hour ?? 12, minute: time.minute ?? 0, second: 0, of: day) ?? day
     }
 
     private func save() {

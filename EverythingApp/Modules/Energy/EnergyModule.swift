@@ -36,16 +36,19 @@ struct EnergyCard: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(EntryStore.self) private var store
     @Environment(HealthStore.self) private var health
+    /// The day to show; today on the dashboard.
+    var day: Date = .now
 
     var body: some View {
-        let totals = DayTotals(meals: store.meals(on: .now).map(\.meal))
+        let totals = DayTotals(meals: store.meals(on: day).map(\.meal))
+        let isToday = Calendar.current.isDateInToday(day)
         VStack(alignment: .leading, spacing: 12) {
             if let estimator = profile.estimator(using: store) {
-                let today = estimator.day(.now, entries: store.entries, steps: health.steps?.today, measured: health.measuredEnergy(on: .now))
+                let today = estimator.day(day, entries: store.entries, steps: health.steps(on: day), measured: health.measuredEnergy(on: day))
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         BigValue(text: "\(Fmt.number(Int(today.burned))) kcal", size: 26)
-                        Text(today.isMeasured ? "burned so far · Apple Watch" : "burned so far · estimated")
+                        Text("\(isToday ? "burned so far" : "burned") · \(today.isMeasured ? "Apple Watch" : "estimated")")
                             .font(.caption)
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -167,33 +170,46 @@ struct EnergyDetail: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(EntryStore.self) private var store
     @Environment(HealthStore.self) private var health
+    @State private var day = Calendar.current.startOfDay(for: .now)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            EnergyCard().card()
+            DayStepper(day: $day)
+            EnergyCard(day: day).card()
+
+            DayFood(day: day)
 
             if let estimator = profile.estimator(using: store) {
                 SectionLabel(title: "Last 7 days")
                 VStack(spacing: 0) {
-                    ForEach(lastSevenDays(estimator).reversed()) { day in
-                        HStack {
-                            Text(Fmt.day(day.date)).foregroundStyle(Theme.textSecondary)
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(Fmt.number(day.eaten)) in · \(Fmt.number(Int(day.burned))) out")
-                                    .monospacedDigit()
-                                    .foregroundStyle(Theme.textPrimary)
-                                BalanceText(balance: day.balance)
+                    ForEach(lastSevenDays(estimator).reversed()) { summary in
+                        let isSelected = Calendar.current.isDate(summary.date, inSameDayAs: day)
+                        Button {
+                            withAnimation(.snappy) { day = summary.date }
+                        } label: {
+                            HStack {
+                                Text(Fmt.day(summary.date))
+                                    .foregroundStyle(isSelected ? Theme.Tint.energy : Theme.textSecondary)
+                                Spacer()
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text("\(Fmt.number(summary.eaten)) in · \(Fmt.number(Int(summary.burned))) out")
+                                        .monospacedDigit()
+                                        .foregroundStyle(Theme.textPrimary)
+                                    BalanceText(balance: summary.balance)
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.textTertiary)
                             }
+                            .font(.subheadline)
+                            .padding(.vertical, 10)
+                            .contentShape(.rect)
                         }
-                        .font(.subheadline)
-                        .padding(.vertical, 10)
+                        .buttonStyle(.plain)
                     }
                 }
                 .card()
             }
-
-            TodaysFood()
 
             if let estimator = profile.estimator(using: store) {
                 Text("""
@@ -210,36 +226,83 @@ struct EnergyDetail: View {
 
     private func lastSevenDays(_ estimator: EnergyEstimator) -> [EnergyEstimator.DayEnergy] {
         let calendar = Calendar.current
-        let stepsByDay = Dictionary(
-            (health.steps?.days ?? []).map { (calendar.startOfDay(for: $0.date), $0.count) },
-            uniquingKeysWith: +
-        )
         return (0..<7).reversed().compactMap { offset in
             calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: .now))
         }
         .map { day in
-            estimator.day(day, entries: store.entries, steps: stepsByDay[day], measured: health.measuredEnergy(on: day))
+            estimator.day(day, entries: store.entries, steps: health.steps(on: day), measured: health.measuredEnergy(on: day))
         }
     }
 }
 
-/// Today's meals, each editable, with what's left of the calorie goal.
-private struct TodaysFood: View {
-    @Environment(EntryStore.self) private var store
-    @Environment(GoalsStore.self) private var goalsStore
+/// ‹ Today › — steps back through earlier days.
+private struct DayStepper: View {
+    @Binding var day: Date
 
     var body: some View {
-        let meals = store.meals(on: .now)
+        let calendar = Calendar.current
+        let isToday = calendar.isDateInToday(day)
+        HStack {
+            Button {
+                step(-1)
+            } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 36)
+            }
+            Spacer()
+            VStack(spacing: 1) {
+                Text(Fmt.day(day))
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                if !isToday {
+                    Button("Back to today") { withAnimation(.snappy) { day = calendar.startOfDay(for: .now) } }
+                        .font(.caption)
+                }
+            }
+            Spacer()
+            Button {
+                step(1)
+            } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 36)
+            }
+            .disabled(isToday)
+        }
+        .font(.body.weight(.semibold))
+        .padding(.vertical, 4)
+        .background(Theme.surface, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.hairline))
+    }
+
+    private func step(_ days: Int) {
+        guard let next = Calendar.current.date(byAdding: .day, value: days, to: day) else { return }
+        withAnimation(.snappy) { day = min(next, Calendar.current.startOfDay(for: .now)) }
+    }
+}
+
+/// One day's meals, each editable, with what's left of the calorie goal and a way to
+/// add food to that day.
+private struct DayFood: View {
+    @Environment(EntryStore.self) private var store
+    @Environment(GoalsStore.self) private var goalsStore
+    let day: Date
+    @State private var isAdding = false
+
+    var body: some View {
+        let meals = store.meals(on: day).sorted { $0.entry.date < $1.entry.date }
         let totals = DayTotals(meals: meals.map(\.meal))
         let goals = goalsStore.goals
+        let isToday = Calendar.current.isDateInToday(day)
 
         VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Food today · \(Fmt.number(max(goals.kcal - totals.kcal, 0))) kcal left of \(Fmt.number(goals.kcal))")
+            SectionLabel(title: isToday
+                ? "Food today · \(Fmt.number(max(goals.kcal - totals.kcal, 0))) kcal left of \(Fmt.number(goals.kcal))"
+                : "Food · \(Fmt.number(totals.kcal)) of \(Fmt.number(goals.kcal)) kcal")
             if meals.isEmpty {
                 IntegrationPlaceholder(
                     icon: "fork.knife",
-                    title: "Nothing logged today",
-                    message: "Try \"had 2 eggs and a coffee for breakfast\", or snap your plate.",
+                    title: isToday ? "Nothing logged today" : "Nothing logged",
+                    message: isToday
+                        ? "Try \"had 2 eggs and a coffee for breakfast\", or snap your plate."
+                        : "Add what you ate, e.g. \"pasta bolognese for dinner, a banana in the afternoon\".",
                     tint: Theme.Tint.nutrition
                 )
             }
@@ -251,6 +314,20 @@ private struct TodaysFood: View {
                         .editable(item.entry)
                 }
             }
+            Button {
+                isAdding = true
+            } label: {
+                Label(isToday ? "Add food" : "Add food to \(Fmt.dayInSentence(day))", systemImage: "plus")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            if !meals.isEmpty {
+                Text("Tap a meal to edit it, or hold for more.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+        }
+        .sheet(isPresented: $isAdding) {
+            CaptureView(kind: .food, day: day)
         }
     }
 }

@@ -93,3 +93,34 @@ struct ActivityTests {
         #expect(try JSONDecoder().decode(CardioEntry.self, from: data).activity == .run)
     }
 }
+
+@Suite("Logging to an earlier day")
+struct EarlierDayCaptureTests {
+    private let cal = Calendar.current
+    private var now: Date { cal.date(bySettingHour: 15, minute: 0, second: 0, of: .now)! }
+    private var threeDaysAgo: Date { cal.date(byAdding: .day, value: -3, to: cal.startOfDay(for: now))! }
+
+    @Test func todayKeepsTheStructuredDateOrNow() {
+        let breakfast = cal.date(bySettingHour: 8, minute: 0, second: 0, of: now)!
+        #expect(CaptureView.date(for: breakfast, on: nil, now: now) == breakfast)
+        #expect(CaptureView.date(for: nil, on: nil, now: now) == now)
+    }
+
+    @Test func noDateOnAnEarlierDayIsMidday() {
+        let date = CaptureView.date(for: nil, on: threeDaysAgo, now: now)
+        #expect(cal.isDate(date, inSameDayAs: threeDaysAgo))
+        #expect(cal.component(.hour, from: date) == 12)
+    }
+
+    @Test func aTimeTodayMovesToTheEarlierDay() {
+        let breakfast = cal.date(bySettingHour: 8, minute: 30, second: 0, of: now)!
+        let date = CaptureView.date(for: breakfast, on: threeDaysAgo, now: now)
+        #expect(cal.isDate(date, inSameDayAs: threeDaysAgo))
+        #expect(cal.component(.hour, from: date) == 8 && cal.component(.minute, from: date) == 30)
+    }
+
+    @Test func anExplicitOtherDayWins() {
+        let yesterday = cal.date(byAdding: .day, value: -1, to: now)!
+        #expect(CaptureView.date(for: yesterday, on: threeDaysAgo, now: now) == yesterday)
+    }
+}

@@ -83,4 +83,10 @@ nonisolated enum Fmt {
         if calendar.isDateInYesterday(date) { return "Yesterday" }
         return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
+
+    /// `day(_:)` for mid-sentence use: "today", "yesterday", "Mon 6 Oct".
+    static func dayInSentence(_ date: Date) -> String {
+        let calendar = Calendar.current
+        return calendar.isDateInToday(date) || calendar.isDateInYesterday(date) ? day(date).lowercased() : day(date)
+    }
 }

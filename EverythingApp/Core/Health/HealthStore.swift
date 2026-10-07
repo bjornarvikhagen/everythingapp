@@ -161,6 +161,14 @@ final class HealthStore {
         energy[Calendar.current.startOfDay(for: day)]
     }
 
+    /// Steps on a day in the last week; nil before that or without Health.
+    func steps(on day: Date) -> Int? {
+        guard let steps else { return nil }
+        let calendar = Calendar.current
+        if calendar.isDateInToday(day) { return steps.today }
+        return steps.days.first { calendar.isDate($0.date, inSameDayAs: day) }?.count
+    }
+
     // MARK: - Queries
 
     /// Daily sums for the last 7 days (today included), oldest first.

@@ -41,17 +41,38 @@ extension View {
 private struct EditableEntry: ViewModifier {
     @Environment(EntryStore.self) private var store
     let entry: LogEntry
-    @State private var isEditing = false
+    @State private var sheet: Sheet?
+
+    private enum Sheet: String, Identifiable {
+        case edit, prompt, share
+        var id: String { rawValue }
+    }
+
+    private var isWorkout: Bool {
+        if case .workout = entry.payload { true } else { false }
+    }
 
     func body(content: Content) -> some View {
         content
             .contentShape(.rect)
-            .onTapGesture { isEditing = true }
+            .onTapGesture { sheet = .edit }
             .contextMenu {
                 Button {
-                    isEditing = true
+                    sheet = .edit
                 } label: {
                     Label("Edit", systemImage: "pencil")
+                }
+                if isWorkout {
+                    Button {
+                        sheet = .prompt
+                    } label: {
+                        Label("Edit with AI", systemImage: "sparkles")
+                    }
+                    Button {
+                        sheet = .share
+                    } label: {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
                 }
                 Button(role: .destructive) {
                     withAnimation { store.remove(entry) }
@@ -59,8 +80,12 @@ private struct EditableEntry: ViewModifier {
                     Label("Delete", systemImage: "trash")
                 }
             }
-            .sheet(isPresented: $isEditing) {
-                EntryEditor(entry: entry)
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .edit: EntryEditor(entry: entry)
+                case .prompt: EntryEditor(entry: entry, startWithPrompt: true)
+                case .share: WorkoutShareSheet(entry: entry)
+                }
             }
     }
 }

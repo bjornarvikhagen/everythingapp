@@ -46,7 +46,9 @@ It then shows on the dashboard under its section and as a toggle in Settings, wh
 
 - **In the app:** "Log anything" accepts text and/or a photo (camera or library). The LLM returns typed entries (workout, meal, weight, note) with dates resolved from phrases like "tuesday last week at 18:00". Review, adjust the date, save.
 - **Siri, Shortcuts, Action Button:** the "Log anything" App Shortcut ("Log in Everything App") asks what to log and saves it without opening the app.
-- **Editing:** tap an entry on a detail screen to edit it; long-press for Edit / Delete.
+- **Sessions in pieces:** a workout logged within an hour of another is added to that session (exercise by exercise at the gym). The review step says so and offers "Keep separate".
+- **Editing:** tap an entry on a detail screen to edit it; long-press for Edit / Delete. Workouts can also be changed with a prompt ("rows were 36 kg, add 3x8 dips"): the editor shows what would change, and you accept or reject it.
+- **Sharing:** long-press a workout → Share for a P&L-style card (big number, change vs last comparable session, trend, records) as an image.
 
 ## Data
 

@@ -16,6 +16,29 @@ struct MockStructuringService: StructuringService {
         return payloads(from: text, as: kind).map { StructuredEntry(payload: $0) }
     }
 
+    /// Can only add: exercises and cardio it recognises in the instruction are appended.
+    func revise(_ workout: Workout, instruction: String) async throws -> Workout {
+        try await Task.sleep(for: latency)
+        var revised = workout
+        for fragment in Self.fragments(of: instruction.replacing(#/^add\s+/#.ignoresCase(), with: "")) {
+            if let exercise = Self.parseExercise(fragment) {
+                revised.exercises.append(exercise)
+            } else if let session = Self.parseCardio(fragment) {
+                revised.cardio.append(session)
+            }
+        }
+        guard revised != workout else { throw MockError.cantRevise }
+        return revised
+    }
+
+    enum MockError: LocalizedError {
+        case cantRevise
+
+        var errorDescription: String? {
+            "The offline mock can only add exercises, like \"add 3x8 dips\". Add an OpenAI key for other changes."
+        }
+    }
+
     private func payloads(from text: String, as kind: EntryKind) -> [EntryPayload] {
         if kind == .note {
             return [.note(text)]

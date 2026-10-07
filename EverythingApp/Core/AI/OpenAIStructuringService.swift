@@ -25,6 +25,24 @@ struct OpenAIStructuringService: StructuringService {
         }
     }
 
+    func revise(_ workout: Workout, instruction: String) async throws -> Workout {
+        let current = String(decoding: try JSONEncoder().encode(WireWorkout(workout)), as: UTF8.self)
+        let reply = try await client.json(
+            WireWorkout.self,
+            system: Self.reviseInstructions,
+            user: """
+            Current workout:
+            \(current)
+
+            Change:
+            \(instruction)
+            """,
+            schemaName: "workout",
+            schema: Self.workoutSchema
+        )
+        return reply.workout
+    }
+
     private func userMessage(text: String, kind: EntryKind, photos: Int) -> String {
         let hint = kind == .auto
             ? "Decide the entry kinds yourself."
@@ -80,31 +98,53 @@ struct OpenAIStructuringService: StructuringService {
     Never invent activities that weren't mentioned.
     """
 
+    private static let reviseInstructions = """
+    You edit one logged workout in a personal tracking app. You get the workout as JSON and \
+    a change the person describes in their own words. Return the whole workout with the \
+    change applied, in the same format.
+
+    Change only what the person asks for and keep every other exercise, cardio session and \
+    value exactly as it was, in the same order. They may fix numbers ("rows were 36 kg", \
+    "it was 3 sets, not 2"), add things ("add 3x8 dips", "also 20 min on the bike"), remove \
+    things ("drop the plank"), rename, or retitle the session. "2x10 34kg seated rows" \
+    means 2 sets of 10 reps at 34 kg; use weight_kg null for bodyweight moves; convert lbs \
+    to kg. New exercise names are concise and in sentence case. For cardio, durations are \
+    in minutes; effort is RPE 1–10 and pain_level 0–10, null when unknown.
+    """
+
     // MARK: - Schema (strict mode: every property required, nullables via type unions)
+
+    private static let nullableNumber: [String: Any] = ["type": ["number", "null"]]
+    private static let nullableString: [String: Any] = ["type": ["string", "null"]]
+
+    private static let exerciseSchema = OpenAIClient.object([
+        "name": ["type": "string"],
+        "sets": ["type": "integer"],
+        "reps": ["type": "integer"],
+        "weight_kg": nullableNumber,
+    ])
+
+    private static let cardioSchema = OpenAIClient.object([
+        "activity": ["type": "string", "enum": Activity.allCases.map(\.rawValue)],
+        "distance_km": nullableNumber,
+        "duration_minutes": nullableNumber,
+        "run_type": ["type": ["string", "null"], "enum": RunType.allCases.map(\.rawValue) + [NSNull()]],
+        "avg_heart_rate": ["type": ["integer", "null"]],
+        "max_heart_rate": ["type": ["integer", "null"]],
+        "elevation_gain_m": nullableNumber,
+        "effort": ["type": ["integer", "null"]],
+        "pain_level": ["type": ["integer", "null"]],
+        "pain_area": nullableString,
+    ])
+
+    private static let workoutSchema = OpenAIClient.object([
+        "title": nullableString,
+        "exercises": ["type": "array", "items": exerciseSchema],
+        "cardio": ["type": "array", "items": cardioSchema],
+    ])
 
     private static let schema: [String: Any] = {
         let object = OpenAIClient.object
-        let nullableNumber: [String: Any] = ["type": ["number", "null"]]
-        let nullableString: [String: Any] = ["type": ["string", "null"]]
-
-        let exercise = object([
-            "name": ["type": "string"],
-            "sets": ["type": "integer"],
-            "reps": ["type": "integer"],
-            "weight_kg": nullableNumber,
-        ])
-        let cardio = object([
-            "activity": ["type": "string", "enum": Activity.allCases.map(\.rawValue)],
-            "distance_km": nullableNumber,
-            "duration_minutes": nullableNumber,
-            "run_type": ["type": ["string", "null"], "enum": RunType.allCases.map(\.rawValue) + [NSNull()]],
-            "avg_heart_rate": ["type": ["integer", "null"]],
-            "max_heart_rate": ["type": ["integer", "null"]],
-            "elevation_gain_m": nullableNumber,
-            "effort": ["type": ["integer", "null"]],
-            "pain_level": ["type": ["integer", "null"]],
-            "pain_area": nullableString,
-        ])
         let food = object([
             "name": ["type": "string"],
             "quantity": nullableString,
@@ -117,8 +157,8 @@ struct OpenAIStructuringService: StructuringService {
             "kind": ["type": "string", "enum": ["workout", "meal", "weight", "note"]],
             "occurred_at": nullableString,
             "title": nullableString,
-            "exercises": ["type": "array", "items": exercise],
-            "cardio": ["type": "array", "items": cardio],
+            "exercises": ["type": "array", "items": exerciseSchema],
+            "cardio": ["type": "array", "items": cardioSchema],
             "food_items": ["type": "array", "items": food],
             "weight_kg": nullableNumber,
             "note": nullableString,
@@ -129,26 +169,85 @@ struct OpenAIStructuringService: StructuringService {
 
 // MARK: - Wire types
 
+/// A workout as the model reads and writes it. Encodable too, so a logged workout can be
+/// sent back for revising.
+private struct WireWorkout: Codable {
+    struct Exercise: Codable {
+        let name: String
+        let sets: Int
+        let reps: Int
+        let weight_kg: Double?
+    }
+    struct Cardio: Codable {
+        let activity: String
+        let distance_km: Double?
+        let duration_minutes: Double?
+        let run_type: String?
+        let avg_heart_rate: Int?
+        let max_heart_rate: Int?
+        let elevation_gain_m: Double?
+        let effort: Int?
+        let pain_level: Int?
+        let pain_area: String?
+    }
+
+    let title: String?
+    let exercises: [Exercise]
+    let cardio: [Cardio]
+
+    init(title: String?, exercises: [Exercise], cardio: [Cardio]) {
+        self.title = title
+        self.exercises = exercises
+        self.cardio = cardio
+    }
+
+    init(_ workout: Workout) {
+        title = workout.title
+        exercises = workout.exercises.map {
+            Exercise(name: $0.name, sets: $0.sets, reps: $0.reps, weight_kg: $0.weightKg)
+        }
+        cardio = workout.cardio.map {
+            Cardio(
+                activity: $0.activity.rawValue,
+                distance_km: $0.distanceKm,
+                duration_minutes: $0.duration.map { $0 / 60 },
+                run_type: $0.runType?.rawValue,
+                avg_heart_rate: $0.avgHeartRate,
+                max_heart_rate: $0.maxHeartRate,
+                elevation_gain_m: $0.elevationGainM,
+                effort: $0.effort,
+                pain_level: $0.painLevel,
+                pain_area: $0.painArea
+            )
+        }
+    }
+
+    var workout: Workout {
+        Workout(
+            title: title,
+            exercises: exercises.map {
+                ExerciseEntry(name: $0.name, sets: $0.sets, reps: $0.reps, weightKg: $0.weight_kg)
+            },
+            cardio: cardio.map {
+                CardioEntry(
+                    activity: Activity(rawValue: $0.activity) ?? .other,
+                    distanceKm: $0.distance_km,
+                    duration: $0.duration_minutes.map { $0 * 60 },
+                    runType: $0.run_type.flatMap(RunType.init(rawValue:)),
+                    avgHeartRate: $0.avg_heart_rate,
+                    maxHeartRate: $0.max_heart_rate,
+                    elevationGainM: $0.elevation_gain_m,
+                    effort: $0.effort.map { min(max($0, 1), 10) },
+                    painLevel: $0.pain_level.map { min(max($0, 0), 10) },
+                    painArea: $0.pain_area
+                )
+            }
+        )
+    }
+}
+
 private struct StructuredReply: Decodable {
     struct Entry: Decodable {
-        struct Exercise: Decodable {
-            let name: String
-            let sets: Int
-            let reps: Int
-            let weight_kg: Double?
-        }
-        struct Cardio: Decodable {
-            let activity: String
-            let distance_km: Double?
-            let duration_minutes: Double?
-            let run_type: String?
-            let avg_heart_rate: Int?
-            let max_heart_rate: Int?
-            let elevation_gain_m: Double?
-            let effort: Int?
-            let pain_level: Int?
-            let pain_area: String?
-        }
         struct Food: Decodable {
             let name: String
             let quantity: String?
@@ -161,8 +260,8 @@ private struct StructuredReply: Decodable {
         let kind: String
         let occurred_at: String?
         let title: String?
-        let exercises: [Exercise]
-        let cardio: [Cardio]
+        let exercises: [WireWorkout.Exercise]
+        let cardio: [WireWorkout.Cardio]
         let food_items: [Food]
         let weight_kg: Double?
         let note: String?
@@ -170,26 +269,7 @@ private struct StructuredReply: Decodable {
         var payload: EntryPayload? {
             switch kind {
             case "workout":
-                let workout = Workout(
-                    title: title,
-                    exercises: exercises.map {
-                        ExerciseEntry(name: $0.name, sets: $0.sets, reps: $0.reps, weightKg: $0.weight_kg)
-                    },
-                    cardio: cardio.map {
-                        CardioEntry(
-                            activity: Activity(rawValue: $0.activity) ?? .other,
-                            distanceKm: $0.distance_km,
-                            duration: $0.duration_minutes.map { $0 * 60 },
-                            runType: $0.run_type.flatMap(RunType.init(rawValue:)),
-                            avgHeartRate: $0.avg_heart_rate,
-                            maxHeartRate: $0.max_heart_rate,
-                            elevationGainM: $0.elevation_gain_m,
-                            effort: $0.effort.map { min(max($0, 1), 10) },
-                            painLevel: $0.pain_level.map { min(max($0, 0), 10) },
-                            painArea: $0.pain_area
-                        )
-                    }
-                )
+                let workout = WireWorkout(title: title, exercises: exercises, cardio: cardio).workout
                 return workout.exercises.isEmpty && workout.cardio.isEmpty ? nil : .workout(workout)
             case "meal":
                 let items = food_items.map {

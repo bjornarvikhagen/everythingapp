@@ -30,7 +30,7 @@ struct ExerciseHistory: Identifiable {
     var latest: Session? { sessions.last }
 
     /// "Seated Rows " and "seated row" are the same exercise.
-    static func key(for name: String) -> String {
+    nonisolated static func key(for name: String) -> String {
         var key = name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         if key.hasSuffix("s") && !key.hasSuffix("ss") { key.removeLast() }
         return key

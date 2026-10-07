@@ -6,16 +6,27 @@ struct EntryEditor: View {
     @Environment(EntryStore.self) private var store
 
     private let original: LogEntry
+    /// Opened from "Edit with AI": focus the prompt instead of the form.
+    private let startWithPrompt: Bool
     @State private var draft: LogEntry
 
-    init(entry: LogEntry) {
+    init(entry: LogEntry, startWithPrompt: Bool = false) {
         original = entry
+        self.startWithPrompt = startWithPrompt
         _draft = State(initialValue: entry)
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                if case .workout(let current) = draft.payload {
+                    WorkoutPromptSection(workout: current, focusOnAppear: startWithPrompt) { revised in
+                        draft.payload = .workout(revised)
+                        store.update(cleaned)
+                        dismiss()
+                    }
+                }
+
                 Section {
                     DatePicker("When", selection: $draft.date, in: ...Date.now)
                 }

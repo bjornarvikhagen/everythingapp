@@ -35,6 +35,8 @@ struct CaptureView: View {
         let id = UUID()
         var payload: EntryPayload
         var date: Date
+        /// A workout near an earlier one is added to that session unless this is set.
+        var separate = false
     }
 
     private static let examples = [
@@ -65,6 +67,9 @@ struct CaptureView: View {
                             }
                             ForEach($drafts) { $draft in
                                 EntryPreviewCard(payload: draft.payload, date: $draft.date)
+                                if let session = session(for: draft) {
+                                    SessionNotice(session: session, separate: $draft.separate)
+                                }
                             }
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -190,7 +195,7 @@ struct CaptureView: View {
                     Button {
                         save()
                     } label: {
-                        Label(drafts.count == 1 ? "Save entry" : "Save \(drafts.count) entries", systemImage: "checkmark")
+                        Label(saveTitle, systemImage: "checkmark")
                     }
                     .buttonStyle(PrimaryButtonStyle())
                 }
@@ -223,6 +228,19 @@ struct CaptureView: View {
         guard !draftRunIDs.isEmpty else { return [] }
         let history = RunHistory(entries: store.entries + draftEntries, healthRuns: health.runs)
         return history.runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records).map(\.badge)
+    }
+
+    /// The logged workout this draft will be added to, if any.
+    private func session(for draft: Draft) -> LogEntry? {
+        guard case .workout = draft.payload else { return nil }
+        return store.workoutSession(near: draft.date)
+    }
+
+    private var saveTitle: String {
+        if drafts.count == 1, let draft = drafts.first, !draft.separate, session(for: draft) != nil {
+            return "Add to session"
+        }
+        return drafts.count == 1 ? "Save entry" : "Save \(drafts.count) entries"
     }
 
     // MARK: - Actions
@@ -267,9 +285,41 @@ struct CaptureView: View {
 
     private func save() {
         let rawText = trimmedText
-        store.add(drafts.map { LogEntry(date: $0.date, rawText: rawText, payload: $0.payload) })
+        store.log(
+            drafts.map { LogEntry(id: $0.id, date: $0.date, rawText: rawText, payload: $0.payload) },
+            keepingSeparate: Set(drafts.filter(\.separate).map(\.id))
+        )
         savedCount += 1
         dismiss()
+    }
+}
+
+/// Under a workout draft logged within an hour of another: it's added to that session,
+/// with a switch to log it on its own instead.
+private struct SessionNotice: View {
+    let session: LogEntry
+    @Binding var separate: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: separate ? "square.on.square" : "plus.square.on.square")
+                .foregroundStyle(Theme.Tint.workouts)
+            Text(separate
+                 ? "Logged on its own"
+                 : "Adds to \(session.payload.title) at \(Fmt.time(session.date))")
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button(separate ? "Add to it" : "Keep separate") {
+                withAnimation { separate.toggle() }
+            }
+            .foregroundStyle(Theme.glow)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Capsule().fill(Theme.surface))
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
     }
 }
 

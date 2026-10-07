@@ -99,6 +99,33 @@ nonisolated struct Workout: Hashable, Codable {
         }
         return parts.joined(separator: " · ")
     }
+
+    /// This session with another one's exercises and cardio added after its own. Keeps
+    /// this title, if it has one.
+    func appending(_ other: Workout) -> Workout {
+        Workout(title: title ?? other.title, exercises: exercises + other.exercises, cardio: cardio + other.cardio)
+    }
+
+    /// A revision of this workout (e.g. from the LLM, which hands back fresh ids) with the
+    /// ids of the rows it kept, so exercise history and run records still line up. Rows
+    /// are matched by exercise name or activity, in order.
+    func keepingIDs(of original: Workout) -> Workout {
+        var revised = self
+        var exerciseIDs = original.exercises
+        for index in revised.exercises.indices {
+            let key = ExerciseHistory.key(for: revised.exercises[index].name)
+            if let match = exerciseIDs.firstIndex(where: { ExerciseHistory.key(for: $0.name) == key }) {
+                revised.exercises[index].id = exerciseIDs.remove(at: match).id
+            }
+        }
+        var cardioIDs = original.cardio
+        for index in revised.cardio.indices {
+            if let match = cardioIDs.firstIndex(where: { $0.activity == revised.cardio[index].activity }) {
+                revised.cardio[index].id = cardioIDs.remove(at: match).id
+            }
+        }
+        return revised
+    }
 }
 
 nonisolated struct FoodItem: Identifiable, Hashable, Codable {

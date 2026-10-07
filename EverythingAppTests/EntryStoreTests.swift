@@ -111,3 +111,114 @@ struct WorkoutSplitTests {
         #expect(store.nonRunWorkouts.map(\.entry.id) == [gym.id, ride.id, mixed.id])
     }
 }
+
+@Suite("Logging a session in pieces")
+struct SessionAppendTests {
+    private func workout(_ name: String, at date: Date) -> LogEntry {
+        LogEntry(date: date, rawText: name, payload: .workout(Workout(title: name, exercises: [
+            ExerciseEntry(name: name, sets: 3, reps: 10, weightKg: 30),
+        ])))
+    }
+
+    @Test func workoutWithinTheHourIsAddedToTheSession() throws {
+        let start = TestData.evening(daysAgo: 1)
+        let store = EntryStore(entries: [workout("Rows", at: start)])
+        let saved = store.log([workout("Dips", at: start.addingTimeInterval(40 * 60))])
+
+        #expect(saved.added.isEmpty)
+        #expect(store.entries.count == 1)
+        let session = try #require(store.workouts.first)
+        #expect(session.workout.exercises.map(\.name) == ["Rows", "Dips"])
+        #expect(session.workout.title == "Rows")
+        #expect(session.entry.date == start)
+        #expect(session.entry.rawText == "Rows\nDips")
+    }
+
+    @Test func workoutsFurtherApartStaySeparate() {
+        let start = TestData.evening(daysAgo: 1)
+        let store = EntryStore(entries: [workout("Rows", at: start)])
+        store.log([workout("Dips", at: start.addingTimeInterval(61 * 60))])
+        #expect(store.workouts.count == 2)
+    }
+
+    @Test func keepSeparateAndNonWorkoutsAreAddedAsIs() {
+        let start = TestData.evening(daysAgo: 1)
+        let store = EntryStore(entries: [workout("Rows", at: start)])
+        let dips = workout("Dips", at: start.addingTimeInterval(10 * 60))
+        store.log([dips, TestData.weighIn(80, at: start)], keepingSeparate: [dips.id])
+        #expect(store.workouts.count == 2)
+        #expect(store.entries.count == 3)
+    }
+
+    @Test func twoNewWorkoutsBothJoinTheSameSession() throws {
+        let start = TestData.evening(daysAgo: 1)
+        let store = EntryStore(entries: [workout("Rows", at: start)])
+        store.log([workout("Dips", at: start.addingTimeInterval(600)), workout("Curls", at: start.addingTimeInterval(900))])
+        let session = try #require(store.workouts.first)
+        #expect(store.workouts.count == 1)
+        #expect(session.workout.exercises.map(\.name) == ["Rows", "Dips", "Curls"])
+    }
+
+    @Test func appendingPersists() throws {
+        let url = TestData.temporaryStoreURL()
+        let container = { try ModelContainer(for: EntryRecord.self, configurations: ModelConfiguration(url: url)) }
+        let start = TestData.evening(daysAgo: 1)
+        let first = EntryStore(container: try container())
+        first.add([workout("Rows", at: start)])
+        first.log([workout("Dips", at: start.addingTimeInterval(600))])
+
+        let reopened = EntryStore(container: try container())
+        #expect(reopened.workouts.count == 1)
+        #expect(reopened.workouts.first?.workout.exercises.count == 2)
+    }
+}
+
+@Suite("Editing a workout with AI")
+struct WorkoutRevisionTests {
+    private let original = Workout(
+        title: "Pull",
+        exercises: [
+            ExerciseEntry(name: "Seated rows", sets: 2, reps: 10, weightKg: 34),
+            ExerciseEntry(name: "Lat pulldowns", sets: 2, reps: 12, weightKg: 20),
+        ],
+        cardio: [CardioEntry(activity: .run, distanceKm: 5)]
+    )
+
+    @Test func revisionKeepsTheIDsOfRowsItKept() {
+        let revised = Workout(
+            title: "Pull",
+            exercises: [
+                ExerciseEntry(name: "Lat pulldowns", sets: 2, reps: 12, weightKg: 20),
+                ExerciseEntry(name: "Seated row", sets: 2, reps: 10, weightKg: 36),
+                ExerciseEntry(name: "Dips", sets: 3, reps: 8),
+            ],
+            cardio: [CardioEntry(activity: .run, distanceKm: 6)]
+        ).keepingIDs(of: original)
+
+        #expect(revised.exercises[0].id == original.exercises[1].id)
+        #expect(revised.exercises[1].id == original.exercises[0].id)
+        #expect(!original.exercises.map(\.id).contains(revised.exercises[2].id))
+        #expect(revised.cardio[0].id == original.cardio[0].id)
+    }
+
+    @Test func changesListOnlyWhatMoved() {
+        var revised = original
+        revised.exercises[0].weightKg = 36
+        revised.exercises.append(ExerciseEntry(name: "Dips", sets: 3, reps: 8))
+        let lines = WorkoutChanges(from: original, to: revised).lines
+
+        #expect(lines.filter { !$0.isAdded }.map(\.text) == ["Seated rows 2 × 10 · 34 kg"])
+        #expect(lines.filter(\.isAdded).map(\.text) == ["Seated rows 2 × 10 · 36 kg", "Dips 3 × 8 · BW"])
+        #expect(WorkoutChanges(from: original, to: original).lines.isEmpty)
+    }
+
+    @Test func mockAddsExercisesAndRefusesOtherChanges() async throws {
+        let mock = MockStructuringService(latency: .zero)
+        let revised = try await mock.revise(original, instruction: "add 3x8 dips")
+        #expect(revised.exercises.map(\.name) == ["Seated rows", "Lat pulldowns", "Dips"])
+
+        await #expect(throws: MockStructuringService.MockError.self) {
+            try await mock.revise(original, instruction: "rows were 36 kg")
+        }
+    }
+}

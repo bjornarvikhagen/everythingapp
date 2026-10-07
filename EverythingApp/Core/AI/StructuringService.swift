@@ -15,6 +15,10 @@ protocol StructuringService {
 
     /// `images`: JPEG photos to read alongside the text, e.g. a plate of food.
     func structure(_ text: String, images: [Data], as kind: EntryKind) async throws -> [StructuredEntry]
+
+    /// Applies a described change to a logged workout, e.g. "last set of rows was 36 kg,
+    /// add 3x8 dips". Returns the whole revised workout for the user to accept or reject.
+    func revise(_ workout: Workout, instruction: String) async throws -> Workout
 }
 
 extension StructuringService {

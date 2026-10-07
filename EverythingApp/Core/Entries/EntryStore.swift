@@ -84,40 +84,79 @@ final class EntryStore {
     }
 
     /// Entries may be back-dated, so the list is re-sorted rather than prepended to.
-    /// One assignment, so observers see a single change.
     func add(_ new: [LogEntry]) {
-        entries = (entries + new).sorted { $0.date > $1.date }
+        save(updated: [], inserted: new)
+    }
+
+    /// Replaces the entry with the same id (e.g. after editing it).
+    func update(_ entry: LogEntry) {
+        guard entries.contains(where: { $0.id == entry.id }) else { return }
+        save(updated: [entry], inserted: [])
+    }
+
+    /// How close together two workouts must be to count as one session.
+    static let sessionWindow: TimeInterval = 3600
+
+    /// Saves freshly logged entries. A workout within an hour of one already logged is
+    /// added to that session instead of becoming its own entry, so a gym session can be
+    /// logged exercise by exercise; ids in `separate` are always saved on their own.
+    @discardableResult
+    func log(_ new: [LogEntry], keepingSeparate separate: Set<LogEntry.ID> = []) -> (added: [LogEntry], appended: [LogEntry]) {
+        var appended: [LogEntry] = []
+        var added: [LogEntry] = []
+        for entry in new {
+            guard case .workout(let workout) = entry.payload, !separate.contains(entry.id),
+                  let match = workoutSession(near: entry.date) else {
+                added.append(entry)
+                continue
+            }
+            // Two new workouts can land in the same session: build on the first's result.
+            var session = appended.first { $0.id == match.id } ?? match
+            guard case .workout(let existing) = session.payload else {
+                added.append(entry)
+                continue
+            }
+            session.payload = .workout(existing.appending(workout))
+            session.date = min(session.date, entry.date)
+            session.rawText = [session.rawText, entry.rawText].compactMap { $0 }.joined(separator: "\n")
+            appended.removeAll { $0.id == session.id }
+            appended.append(session)
+        }
+        save(updated: appended, inserted: added)
+        return (added, appended)
+    }
+
+    /// The logged workout a new one at `date` would be added to: the closest one within
+    /// `sessionWindow`.
+    func workoutSession(near date: Date) -> LogEntry? {
+        workouts
+            .map(\.entry)
+            .filter { abs($0.date.timeIntervalSince(date)) <= Self.sessionWindow }
+            .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+
+    /// One assignment, so observers see a single change, then one database save.
+    private func save(updated: [LogEntry], inserted: [LogEntry]) {
+        let replacements = Dictionary(updated.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        entries = (entries.map { replacements[$0.id] ?? $0 } + inserted).sorted { $0.date > $1.date }
 
         guard let context = container?.mainContext else { return }
         do {
-            for entry in new {
+            for entry in updated {
+                let id = entry.id
+                let descriptor = FetchDescriptor<EntryRecord>(predicate: #Predicate { $0.id == id })
+                if let record = try context.fetch(descriptor).first {
+                    try record.update(from: entry)
+                } else {
+                    context.insert(try EntryRecord(entry))
+                }
+            }
+            for entry in inserted {
                 context.insert(try EntryRecord(entry))
             }
             try context.save()
         } catch {
             logger.error("Saving entries failed: \(error)")
-        }
-    }
-
-    /// Replaces the entry with the same id (e.g. after editing it).
-    func update(_ entry: LogEntry) {
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        var updated = entries
-        updated[index] = entry
-        entries = updated.sorted { $0.date > $1.date }
-
-        guard let context = container?.mainContext else { return }
-        let id = entry.id
-        do {
-            let descriptor = FetchDescriptor<EntryRecord>(predicate: #Predicate { $0.id == id })
-            if let record = try context.fetch(descriptor).first {
-                try record.update(from: entry)
-            } else {
-                context.insert(try EntryRecord(entry))
-            }
-            try context.save()
-        } catch {
-            logger.error("Updating entry failed: \(error)")
         }
     }
 

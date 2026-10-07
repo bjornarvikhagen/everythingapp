@@ -13,10 +13,37 @@ nonisolated struct ExerciseEntry: Identifiable, Hashable, Codable {
     var volumeKg: Double { Double(sets * reps) * (weightKg ?? 0) }
 }
 
+nonisolated enum Activity: String, Codable, CaseIterable, Identifiable {
+    case run = "Run", ride = "Ride", swim = "Swim", walk = "Walk", row = "Row", other = "Other"
+
+    var id: String { rawValue }
+    var label: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .run: "figure.run"
+        case .ride: "figure.outdoor.cycle"
+        case .swim: "figure.pool.swim"
+        case .row: "figure.rower"
+        case .walk: "figure.walk"
+        case .other: "figure.mixed.cardio"
+        }
+    }
+
+    /// Covered on foot, so it also shows up as steps.
+    var isOnFoot: Bool { self == .run || self == .walk }
+
+    /// Saved entries store the raw text; anything unknown becomes `.other` rather than
+    /// failing to decode the whole entry.
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = Activity(rawValue: raw) ?? .other
+    }
+}
+
 nonisolated struct CardioEntry: Identifiable, Hashable, Codable {
     var id = UUID()
-    /// "Run", "Ride", "Swim", ...
-    var activity: String
+    var activity: Activity
     var distanceKm: Double?
     var duration: TimeInterval?
     // Optional detail, mostly for runs. Optional so entries saved before these existed
@@ -54,11 +81,11 @@ nonisolated struct Workout: Hashable, Codable {
         }
         for c in cardio {
             if let d = c.distanceKm {
-                parts.append("\(Fmt.km(d)) \(c.activity.lowercased())")
+                parts.append("\(Fmt.km(d)) \(c.activity.label.lowercased())")
             } else if let t = c.duration {
-                parts.append("\(Fmt.duration(t)) \(c.activity.lowercased())")
+                parts.append("\(Fmt.duration(t)) \(c.activity.label.lowercased())")
             } else {
-                parts.append(c.activity)
+                parts.append(c.activity.label)
             }
         }
         return parts.joined(separator: " · ")

@@ -215,8 +215,7 @@ struct CaptureView: View {
         })
         guard !draftRunIDs.isEmpty else { return [] }
         let history = RunHistory(entries: store.entries + draftEntries, healthRuns: health.runs)
-        return history.runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records)
-            .map { $0 == "Longest run" || $0 == "Fastest pace" ? $0.lowercased() : "\($0) PR" }
+        return history.runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records).map(\.badge)
     }
 
     // MARK: - Actions

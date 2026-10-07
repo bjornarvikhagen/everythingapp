@@ -1,13 +1,8 @@
 import SwiftUI
 
 struct DashboardView: View {
+    @Environment(AppModel.self) private var appModel
     @Environment(DashboardLayout.self) private var layout
-    @Environment(HealthStore.self) private var health
-    @Environment(PortfolioStore.self) private var portfolio
-    @Environment(EntryStore.self) private var store
-    @Environment(LunaStore.self) private var luna
-    @Environment(ProfileStore.self) private var profile
-    @Environment(MarketStore.self) private var market
     @State private var showCapture = false
     @State private var showSettings = false
 
@@ -40,17 +35,7 @@ struct DashboardView: View {
                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: layout.visibleSections.flatMap { $0.modules.map(\.id) })
             }
             .scrollIndicators(.hidden)
-            .refreshable {
-                async let healthRefresh: Void = health.refresh()
-                async let portfolioRefresh: Void = portfolio.refresh()
-                async let marketRefresh: Void = market.refresh()
-                _ = await (healthRefresh, portfolioRefresh, marketRefresh)
-                await luna.refresh(entries: store, portfolio: portfolio, health: health, profile: profile, force: true)
-            }
-            // Something was logged or deleted: let Luna react to it.
-            .onChange(of: store.entries.count) {
-                Task { await luna.refresh(entries: store, portfolio: portfolio, health: health, profile: profile) }
-            }
+            .refreshable { await appModel.refresh(forceLuna: true) }
             .background(AppBackground())
             .safeAreaInset(edge: .bottom) {
                 CaptureBar { showCapture = true }

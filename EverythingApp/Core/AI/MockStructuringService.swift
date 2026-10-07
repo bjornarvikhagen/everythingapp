@@ -97,17 +97,17 @@ struct MockStructuringService: StructuringService {
 
     // MARK: - Cardio: "ran 10km in 1h", "cycled 25 km in 1h 10min"
 
-    private static let activities: [(keys: [String], name: String)] = [
-        (["ran", "run", "jog"], "Run"),
-        (["cycl", "bike", "biked", "rode"], "Ride"),
-        (["swam", "swim"], "Swim"),
-        (["walk", "hike", "hiked"], "Walk"),
-        (["rowed", "rowing"], "Row"),
+    private static let activities: [(keys: [String], activity: Activity)] = [
+        (["ran", "run", "jog"], .run),
+        (["cycl", "bike", "biked", "rode"], .ride),
+        (["swam", "swim"], .swim),
+        (["walk", "hike", "hiked"], .walk),
+        (["rowed", "rowing"], .row),
     ]
 
     static func parseCardio(_ s: String) -> CardioEntry? {
         let lower = s.lowercased()
-        guard let activity = activities.first(where: { $0.keys.contains(where: lower.contains) })?.name else {
+        guard let activity = activities.first(where: { $0.keys.contains(where: lower.contains) })?.activity else {
             return nil
         }
 

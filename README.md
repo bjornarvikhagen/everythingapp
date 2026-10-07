@@ -27,10 +27,17 @@ Config/         App.xcconfig, Info.plist, entitlements, Secrets template
 Design/         source SVGs for the car artwork
 ```
 
+## Architecture
+
+- `AppModel` owns every store, wires them together and coordinates refreshing (launch, foreground, pull-to-refresh). New stores are added there and to `appEnvironment(_:)`; views read them with `@Environment`.
+- `EntryStore` is the log (SwiftData). `TrainingStore` holds derived run and exercise history, rebuilt only when entries or Health runs change.
+- Each module supplies its own lines for Luna through `ModuleBriefing` (daily greeting and weekly review), so Luna's code doesn't depend on module internals.
+- Goals (calories, macros, steps, weekly km) live in `GoalsStore`, set in Settings → Goals.
+
 ## Adding a module
 
 1. Create `Modules/<Name>/<Name>Module.swift` with a card view and a detail view.
-2. Expose `static let module = DashboardModule(id:title:subtitle:icon:tint:size:section:card:detail:)`. `size` is `.wide`, `.small` (two per row) or `.tile` (three per row, one stat); `section` is Training, Today, Money or Week.
+2. Expose `static let module = DashboardModule(id:title:subtitle:icon:tint:size:section:briefing:card:detail:)`. `size` is `.wide`, `.small` (two per row) or `.tile` (three per row, one stat); `section` is Training, Today, Money or Week.
 3. Add it to `ModuleRegistry.all`.
 
 It then shows on the dashboard under its section and as a toggle in Settings, where modules can be reordered within a section or long-pressed to move to another section. Existing layouts get new modules appended.

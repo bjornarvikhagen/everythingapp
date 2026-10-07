@@ -50,8 +50,8 @@ enum DashboardSection: String, CaseIterable, Identifiable, Codable {
 /// 2. Expose `static let module = DashboardModule(...)`.
 /// 3. Add it to `ModuleRegistry.all`.
 ///
-/// The dashboard wraps `card` in the shared `ModuleCard` chrome (icon, title, chevron),
-/// so a module only renders its own content.
+/// The dashboard wraps `card` in the shared `ModuleCard` chrome, so a module only renders
+/// its own content. `briefing` lets a module tell Luna about itself.
 struct DashboardModule: Identifiable {
     let id: String
     let title: String
@@ -62,6 +62,8 @@ struct DashboardModule: Identifiable {
     let size: ModuleSize
     let section: DashboardSection
     let enabledByDefault: Bool
+    /// What Luna learns about this module (daily greeting and weekly review).
+    let briefing: ModuleBriefing
 
     private let makeCard: () -> AnyView
     private let makeDetail: () -> AnyView
@@ -75,6 +77,7 @@ struct DashboardModule: Identifiable {
         size: ModuleSize,
         section: DashboardSection,
         enabledByDefault: Bool = true,
+        briefing: ModuleBriefing = ModuleBriefing(),
         @ViewBuilder card: @escaping () -> Card,
         @ViewBuilder detail: @escaping () -> Detail
     ) {
@@ -86,6 +89,7 @@ struct DashboardModule: Identifiable {
         self.size = size
         self.section = section
         self.enabledByDefault = enabledByDefault
+        self.briefing = briefing
         self.makeCard = { AnyView(card()) }
         self.makeDetail = { AnyView(detail()) }
     }

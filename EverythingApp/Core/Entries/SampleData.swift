@@ -27,7 +27,7 @@ extension EntryStore {
                     ExerciseEntry(name: "Seated rows", sets: 2, reps: 10, weightKg: 34),
                     ExerciseEntry(name: "Lat pulldowns", sets: 2, reps: 12, weightKg: 20),
                 ],
-                cardio: [CardioEntry(activity: "Run", distanceKm: 10, duration: 3600)]
+                cardio: [CardioEntry(activity: .run, distanceKm: 10, duration: 3600)]
             ))
         ))
         entries.append(LogEntry(
@@ -45,7 +45,7 @@ extension EntryStore {
             date: ago(days: 5, hours: 2),
             payload: .workout(Workout(
                 title: "Easy run",
-                cardio: [CardioEntry(activity: "Run", distanceKm: 6.2, duration: 2040)]
+                cardio: [CardioEntry(activity: .run, distanceKm: 6.2, duration: 2040)]
             ))
         ))
 

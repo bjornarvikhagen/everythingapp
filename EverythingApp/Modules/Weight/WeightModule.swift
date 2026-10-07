@@ -10,6 +10,7 @@ enum WeightModule {
         tint: Theme.Tint.weight,
         size: .tile,
         section: .today,
+        briefing: WeightBriefing.module,
         card: { WeightCard() },
         detail: { WeightDetail() }
     )

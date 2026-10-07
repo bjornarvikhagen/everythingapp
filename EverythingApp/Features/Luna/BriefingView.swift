@@ -5,10 +5,7 @@ import SwiftUI
 /// own words, each linking to the original article. Opened from the dashboard header.
 struct BriefingView: View {
     @Environment(LunaStore.self) private var luna
-    @Environment(EntryStore.self) private var store
-    @Environment(PortfolioStore.self) private var portfolio
-    @Environment(HealthStore.self) private var health
-    @Environment(ProfileStore.self) private var profile
+    @Environment(AppModel.self) private var appModel
     @State private var reading: WebPage?
 
     var body: some View {
@@ -54,9 +51,7 @@ struct BriefingView: View {
         .navigationTitle("Markets briefing")
         .navigationBarTitleDisplayMode(.large)
         .toolbarBackground(Theme.background, for: .navigationBar)
-        .refreshable {
-            await luna.refresh(entries: store, portfolio: portfolio, health: health, profile: profile, force: true)
-        }
+        .refreshable { await appModel.refreshLuna(force: true) }
         .sheet(item: $reading) { page in
             SafariView(url: page.url).ignoresSafeArea()
         }

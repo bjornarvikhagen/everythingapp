@@ -9,6 +9,7 @@ enum WorkoutsModule {
         tint: Theme.Tint.workouts,
         size: .wide,
         section: .training,
+        briefing: TrainingBriefing.module,
         card: { WorkoutsCard() },
         detail: { WorkoutsDetail() }
     )
@@ -52,6 +53,7 @@ extension WorkoutsCard {
 
 struct WorkoutsDetail: View {
     @Environment(EntryStore.self) private var store
+    @Environment(TrainingStore.self) private var training
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -63,7 +65,7 @@ struct WorkoutsDetail: View {
                     tint: Theme.Tint.workouts
                 )
             }
-            let exercises = store.exerciseHistories
+            let exercises = training.exercises
             if !exercises.isEmpty {
                 SectionLabel(title: "Exercises")
                 VStack(spacing: 0) {

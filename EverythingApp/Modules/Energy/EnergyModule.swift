@@ -9,19 +9,10 @@ enum EnergyModule {
         tint: Theme.Tint.energy,
         size: .wide,
         section: .today,
+        briefing: EnergyBriefing.module,
         card: { EnergyCard() },
         detail: { EnergyDetail() }
     )
-}
-
-/// Daily targets. Will move into Settings once goals are configurable.
-struct NutritionGoals {
-    var kcal = 2_400
-    var proteinG = 160.0
-    var carbsG = 260.0
-    var fatG = 80.0
-
-    static let `default` = NutritionGoals()
 }
 
 private struct DayTotals {
@@ -41,6 +32,7 @@ private struct DayTotals {
 }
 
 struct EnergyCard: View {
+    @Environment(GoalsStore.self) private var goals
     @Environment(ProfileStore.self) private var profile
     @Environment(EntryStore.self) private var store
     @Environment(HealthStore.self) private var health
@@ -70,7 +62,7 @@ struct EnergyCard: View {
             } else {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     BigValue(text: "\(Fmt.number(totals.kcal)) kcal", size: 26)
-                    Text("eaten of \(Fmt.number(NutritionGoals.default.kcal))")
+                    Text("eaten of \(Fmt.number(goals.goals.kcal))")
                         .font(.caption)
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -78,7 +70,7 @@ struct EnergyCard: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textTertiary)
             }
-            MacroStrip(totals: totals)
+            MacroStrip(totals: totals, goals: goals.goals)
         }
     }
 }
@@ -86,13 +78,13 @@ struct EnergyCard: View {
 /// Protein, carbs and fat side by side, each with a thin bar towards today's goal.
 private struct MacroStrip: View {
     let totals: DayTotals
-    private let goals = NutritionGoals.default
+    let goals: GoalsStore.Goals
 
     var body: some View {
         HStack(spacing: 14) {
-            column("Protein", totals.protein, goals.proteinG)
-            column("Carbs", totals.carbs, goals.carbsG)
-            column("Fat", totals.fat, goals.fatG)
+            column("Protein", totals.protein, Double(goals.proteinG))
+            column("Carbs", totals.carbs, Double(goals.carbsG))
+            column("Fat", totals.fat, Double(goals.fatG))
         }
     }
 
@@ -234,11 +226,12 @@ struct EnergyDetail: View {
 /// Today's meals, each editable, with what's left of the calorie goal.
 private struct TodaysFood: View {
     @Environment(EntryStore.self) private var store
-    private let goals = NutritionGoals.default
+    @Environment(GoalsStore.self) private var goalsStore
 
     var body: some View {
         let meals = store.meals(on: .now)
         let totals = DayTotals(meals: meals.map(\.meal))
+        let goals = goalsStore.goals
 
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel(title: "Food today · \(Fmt.number(max(goals.kcal - totals.kcal, 0))) kcal left of \(Fmt.number(goals.kcal))")

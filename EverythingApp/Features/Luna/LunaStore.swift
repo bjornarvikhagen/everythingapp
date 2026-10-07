@@ -64,9 +64,9 @@ final class LunaStore {
     }
 
     /// Writes a new greeting if the current one is stale, the log changed, or `force` is set.
-    func refresh(entries: EntryStore, portfolio: PortfolioStore, health: HealthStore, profile: ProfileStore, force: Bool = false) async {
+    func refresh(context: BriefingContext, force: Bool = false) async {
         guard let client, !isThinking else { return }
-        let entryCount = entries.entries.count
+        let entryCount = context.entries.count
         if !force, let greeting, greeting.entryCount == entryCount,
            Date.now.timeIntervalSince(greeting.createdAt) < Self.freshFor {
             return
@@ -77,17 +77,12 @@ final class LunaStore {
 
         // Best effort: without headlines Luna writes a general welcome and no stories.
         let news = try? await FTNews.headlines()
+        var context = context
+        context.lastPortfolioTotal = memory.lastPortfolioTotal
         let briefing = LunaBriefing(
-            entries: entries.entries,
-            portfolio: portfolio.snapshot,
-            steps: health.status == .connected ? health.steps : nil,
-            sleep: health.status == .connected ? health.sleep : nil,
+            context: context,
             lastVisit: memory.lastVisit,
-            lastPortfolioTotal: memory.lastPortfolioTotal,
             previousMessage: memory.greeting?.message,
-            estimator: profile.estimator(using: entries),
-            measuredToday: health.measuredEnergy(on: .now),
-            healthRuns: health.runs,
             topStories: news?.top ?? [],
             marketStories: news?.markets ?? []
         )
@@ -123,7 +118,7 @@ final class LunaStore {
             greeting = new
             memory.greeting = new
             memory.lastVisit = .now
-            memory.lastPortfolioTotal = portfolio.snapshot?.total ?? memory.lastPortfolioTotal
+            memory.lastPortfolioTotal = context.portfolio?.total ?? memory.lastPortfolioTotal
             if let data = try? JSONEncoder().encode(memory) {
                 defaults.set(data, forKey: Self.storageKey)
             }

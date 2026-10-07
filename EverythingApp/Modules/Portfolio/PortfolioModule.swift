@@ -9,6 +9,7 @@ enum PortfolioModule {
         tint: Theme.Tint.portfolio,
         size: .wide,
         section: .money,
+        briefing: PortfolioBriefing.module,
         card: { PortfolioCard() },
         detail: { PortfolioDetail() }
     )

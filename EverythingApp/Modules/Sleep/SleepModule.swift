@@ -10,6 +10,7 @@ enum SleepModule {
         tint: Theme.Tint.sleep,
         size: .tile,
         section: .today,
+        briefing: SleepBriefing.module,
         card: { SleepCard() },
         detail: { SleepDetail() }
     )

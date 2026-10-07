@@ -10,17 +10,19 @@ enum RunningModule {
         tint: Theme.Tint.running,
         size: .wide,
         section: .training,
+        briefing: RunningBriefing.module,
         card: { RunningCard() },
         detail: { RunningDetail() }
     )
 }
 
 struct RunningCard: View {
-    @Environment(EntryStore.self) private var store
+    @Environment(TrainingStore.self) private var training
     @Environment(HealthStore.self) private var health
+    @Environment(GoalsStore.self) private var goals
 
     var body: some View {
-        let history = RunHistory(entries: store.entries, healthRuns: health.runs)
+        let history = training.runs
         let thisWeek = history.distance(in: RunHistory.week(offset: 0))
         let lastWeek = history.distance(in: RunHistory.week(offset: -1))
 
@@ -31,7 +33,7 @@ struct RunningCard: View {
                         BigValue(text: Fmt.km(thisWeek))
                         Text("this week").font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
-                    Text("Last week \(Fmt.km(lastWeek))")
+                    Text(weekLine(thisWeek: thisWeek, lastWeek: lastWeek))
                         .font(.caption)
                         .foregroundStyle(Theme.textTertiary)
                     HStack(spacing: 6) {
@@ -42,7 +44,7 @@ struct RunningCard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         if let record = last.records.first {
-                            RecordBadge(label: record)
+                            RecordBadge(record: record)
                         }
                     }
                 }
@@ -58,11 +60,21 @@ struct RunningCard: View {
     }
 }
 
+extension RunningCard {
+    /// "40 % of 20 km goal · last week 12 km", or just last week without a goal.
+    fileprivate func weekLine(thisWeek: Double, lastWeek: Double) -> String {
+        let goal = goals.goals.weeklyRunKm
+        let last = "last week \(Fmt.km(lastWeek))"
+        guard goal > 0 else { return "Last week \(Fmt.km(lastWeek))" }
+        return "\(Int(thisWeek / Double(goal) * 100)) % of \(goal) km goal · \(last)"
+    }
+}
+
 struct RecordBadge: View {
-    let label: String
+    let record: RunRecord
 
     var body: some View {
-        Text(label == "Longest run" || label == "Fastest pace" ? label : "\(label) PR")
+        Text(record.badge)
             .font(.caption2.weight(.bold))
             .foregroundStyle(.black)
             .padding(.horizontal, 6)
@@ -105,11 +117,11 @@ private struct WeeklyBars: View {
 }
 
 struct RunningDetail: View {
-    @Environment(EntryStore.self) private var store
+    @Environment(TrainingStore.self) private var training
     @Environment(HealthStore.self) private var health
 
     var body: some View {
-        let history = RunHistory(entries: store.entries, healthRuns: health.runs)
+        let history = training.runs
         let thisWeek = history.distance(in: RunHistory.week(offset: 0))
         let lastWeek = history.distance(in: RunHistory.week(offset: -1))
 
@@ -128,7 +140,7 @@ struct RunningDetail: View {
                     ForEach(history.records) { record in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(record.label).foregroundStyle(Theme.textPrimary)
+                                Text(record.kind.label).foregroundStyle(Theme.textPrimary)
                                 Text(Fmt.day(record.run.date)).font(.caption).foregroundStyle(Theme.textTertiary)
                             }
                             Spacer()
@@ -148,7 +160,7 @@ struct RunningDetail: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(predictions.times) { prediction in
                         HStack {
-                            Text(prediction.label).foregroundStyle(Theme.textSecondary)
+                            Text(prediction.race.label).foregroundStyle(Theme.textSecondary)
                             Spacer()
                             Text(Fmt.clock(prediction.time)).monospacedDigit().foregroundStyle(Theme.textPrimary)
                         }
@@ -214,10 +226,10 @@ struct RunningDetail: View {
     }
 
     private func recordValue(_ record: RunHistory.Record) -> String {
-        switch record.label {
-        case "Longest run": Fmt.km(record.run.distanceKm)
-        case "Fastest pace": record.run.pace.map(Fmt.pace) ?? "–"
-        default: record.time.map(Fmt.clock) ?? "–"
+        switch record.kind {
+        case .longest: Fmt.km(record.run.distanceKm)
+        case .fastestPace: record.run.pace.map(Fmt.pace) ?? "–"
+        case .distance: record.time.map(Fmt.clock) ?? "–"
         }
     }
 }
@@ -229,7 +241,7 @@ private struct RunRow: View {
         let row = VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(Fmt.day(run.date)).foregroundStyle(Theme.textSecondary)
-                ForEach(run.records, id: \.self) { RecordBadge(label: $0) }
+                ForEach(run.records) { RecordBadge(record: $0) }
                 Spacer()
                 Text("\(Fmt.km(run.distanceKm))\(run.duration.map { " · \(Fmt.clock($0))" } ?? "")")
                     .monospacedDigit()

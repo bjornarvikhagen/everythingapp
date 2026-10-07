@@ -16,16 +16,10 @@ enum WeeklyReviewModule {
 
 /// Writes this week's review the first time it's needed.
 private struct ReviewRefresher: ViewModifier {
-    @Environment(WeeklyReviewStore.self) private var reviews
-    @Environment(EntryStore.self) private var store
-    @Environment(PortfolioStore.self) private var portfolio
-    @Environment(HealthStore.self) private var health
-    @Environment(ProfileStore.self) private var profile
+    @Environment(AppModel.self) private var appModel
 
     func body(content: Content) -> some View {
-        content.task {
-            await reviews.refreshIfNeeded(entries: store, portfolio: portfolio, health: health, profile: profile)
-        }
+        content.task { await appModel.refreshWeeklyReview() }
     }
 }
 
@@ -65,10 +59,7 @@ struct WeeklyReviewCard: View {
 
 struct WeeklyReviewDetail: View {
     @Environment(WeeklyReviewStore.self) private var reviews
-    @Environment(EntryStore.self) private var store
-    @Environment(PortfolioStore.self) private var portfolio
-    @Environment(HealthStore.self) private var health
-    @Environment(ProfileStore.self) private var profile
+    @Environment(AppModel.self) private var appModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -107,7 +98,7 @@ struct WeeklyReviewDetail: View {
 
             Button {
                 Task {
-                    await reviews.refreshIfNeeded(entries: store, portfolio: portfolio, health: health, profile: profile, force: true)
+                    await appModel.refreshWeeklyReview(force: true)
                 }
             } label: {
                 Label(reviews.isWriting ? "Writing…" : "Write it again", systemImage: "arrow.clockwise")

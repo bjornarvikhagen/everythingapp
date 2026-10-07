@@ -1,0 +1,110 @@
+import SwiftUI
+
+/// Owns every store, wires them together and coordinates refreshing. Adding a store means
+/// adding it here and to `appEnvironment(_:)`; views then read it with `@Environment`.
+@Observable
+final class AppModel {
+    let layout: DashboardLayout
+    let entries: EntryStore
+    let training: TrainingStore
+    let health: HealthStore
+    let portfolio: PortfolioStore
+    let market: MarketStore
+    let profile: ProfileStore
+    let goals: GoalsStore
+    let luna: LunaStore
+    let reviews: WeeklyReviewStore
+
+    /// While a full refresh runs, entry reloads don't trigger their own Luna refresh.
+    @ObservationIgnored private var isRefreshing = false
+
+    init(
+        layout: DashboardLayout = DashboardLayout(),
+        entries: EntryStore = .persistent(),
+        health: HealthStore = HealthStore(),
+        portfolio: PortfolioStore = PortfolioStore(),
+        market: MarketStore = MarketStore(),
+        profile: ProfileStore = ProfileStore(),
+        goals: GoalsStore = GoalsStore(),
+        luna: LunaStore = LunaStore(),
+        reviews: WeeklyReviewStore = WeeklyReviewStore()
+    ) {
+        self.layout = layout
+        self.entries = entries
+        self.training = TrainingStore()
+        self.health = health
+        self.portfolio = portfolio
+        self.market = market
+        self.profile = profile
+        self.goals = goals
+        self.luna = luna
+        self.reviews = reviews
+
+        rebuildTraining()
+        entries.onChange = { [weak self] in self?.entriesChanged() }
+        health.onChange = { [weak self] in self?.rebuildTraining() }
+    }
+
+    /// What modules can draw on when they brief Luna.
+    func briefingContext() -> BriefingContext {
+        BriefingContext(
+            entries: entries.entries,
+            training: training,
+            health: health,
+            portfolio: portfolio.snapshot,
+            estimator: profile.estimator(using: entries),
+            goals: goals.goals
+        )
+    }
+
+    /// On launch, on returning to the app, and on pull-to-refresh: re-read the log (Siri
+    /// and iCloud write to it behind our back), refresh every data source, then let Luna
+    /// write from the fresh data.
+    func refresh(forceLuna: Bool = false) async {
+        isRefreshing = true
+        defer { isRefreshing = false }
+        entries.reload()
+        async let healthRefresh: Void = health.refresh()
+        async let portfolioRefresh: Void = portfolio.refresh()
+        async let marketRefresh: Void = market.refresh()
+        _ = await (healthRefresh, portfolioRefresh, marketRefresh)
+        await refreshLuna(force: forceLuna)
+    }
+
+    func refreshLuna(force: Bool = false) async {
+        await luna.refresh(context: briefingContext(), force: force)
+    }
+
+    func refreshWeeklyReview(force: Bool = false) async {
+        await reviews.refreshIfNeeded(context: briefingContext(), force: force)
+    }
+
+    private func rebuildTraining() {
+        training.rebuild(entries: entries.entries, healthRuns: health.runs)
+    }
+
+    /// Something was logged, edited or deleted.
+    private func entriesChanged() {
+        rebuildTraining()
+        guard !isRefreshing else { return }
+        Task { await refreshLuna() }
+    }
+}
+
+extension View {
+    /// Puts the app model and each of its stores into the environment.
+    func appEnvironment(_ app: AppModel) -> some View {
+        self
+            .environment(app)
+            .environment(app.layout)
+            .environment(app.entries)
+            .environment(app.training)
+            .environment(app.health)
+            .environment(app.portfolio)
+            .environment(app.market)
+            .environment(app.profile)
+            .environment(app.goals)
+            .environment(app.luna)
+            .environment(app.reviews)
+    }
+}

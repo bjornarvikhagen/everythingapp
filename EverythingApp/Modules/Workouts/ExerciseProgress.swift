@@ -1,79 +1,6 @@
 import Charts
 import SwiftUI
 
-/// One exercise across all logged workouts.
-struct ExerciseHistory: Identifiable {
-    struct Session: Identifiable {
-        let date: Date
-        let sets: Int
-        let reps: Int
-        /// Heaviest weight that session; nil for bodyweight.
-        let weightKg: Double?
-        let volumeKg: Double
-        /// Set when this session beat every earlier one (top weight, or reps for bodyweight).
-        var isRecord = false
-
-        var id: Date { date }
-        /// Epley: weight × (1 + reps / 30).
-        var estimatedMax: Double? { weightKg.map { $0 * (1 + Double(reps) / 30) } }
-        /// What progress is measured on: weight, or reps for bodyweight moves.
-        var score: Double { weightKg ?? Double(reps) }
-    }
-
-    let key: String
-    let name: String
-    /// Oldest first.
-    let sessions: [Session]
-
-    var id: String { key }
-    var isBodyweight: Bool { sessions.allSatisfy { $0.weightKg == nil } }
-    var best: Session? { sessions.max { $0.score < $1.score } }
-    var latest: Session? { sessions.last }
-
-    /// "Seated Rows " and "seated row" are the same exercise.
-    static func key(for name: String) -> String {
-        var key = name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        if key.hasSuffix("s") && !key.hasSuffix("ss") { key.removeLast() }
-        return key
-    }
-}
-
-extension EntryStore {
-    /// Every exercise ever logged, most recently trained first.
-    var exerciseHistories: [ExerciseHistory] {
-        var byKey: [String: (name: String, sessions: [ExerciseHistory.Session])] = [:]
-        for (entry, workout) in workouts.reversed() {  // oldest first
-            // Same exercise twice in one workout counts as one session.
-            let grouped = Dictionary(grouping: workout.exercises) { ExerciseHistory.key(for: $0.name) }
-            for (key, rows) in grouped {
-                let heaviest = rows.compactMap(\.weightKg).max()
-                let top = rows.max { ($0.weightKg ?? 0, $0.reps) < ($1.weightKg ?? 0, $1.reps) }!
-                let session = ExerciseHistory.Session(
-                    date: entry.date,
-                    sets: rows.reduce(0) { $0 + $1.sets },
-                    reps: top.reps,
-                    weightKg: heaviest,
-                    volumeKg: rows.reduce(0) { $0 + $1.volumeKg }
-                )
-                byKey[key, default: (top.name, [])].sessions.append(session)
-                byKey[key]?.name = top.name  // latest spelling wins
-            }
-        }
-
-        return byKey.map { key, value in
-            var best = -Double.infinity
-            let sessions = value.sessions.map { session -> ExerciseHistory.Session in
-                var session = session
-                session.isRecord = session.score > best
-                best = max(best, session.score)
-                return session
-            }
-            return ExerciseHistory(key: key, name: value.name, sessions: sessions)
-        }
-        .sorted { ($0.latest?.date ?? .distantPast) > ($1.latest?.date ?? .distantPast) }
-    }
-}
-
 /// Row in the Training detail's exercise list.
 struct ExerciseRow: View {
     let history: ExerciseHistory
@@ -104,7 +31,7 @@ struct ExerciseRow: View {
 
 /// Progress for one exercise: chart, personal best, and every session.
 struct ExerciseProgressView: View {
-    @Environment(EntryStore.self) private var store
+    @Environment(TrainingStore.self) private var training
     let key: String
 
     enum Metric: String, CaseIterable, Identifiable {
@@ -116,7 +43,7 @@ struct ExerciseProgressView: View {
 
     var body: some View {
         ScrollView {
-            if let history = store.exerciseHistories.first(where: { $0.key == key }) {
+            if let history = training.exercises.first(where: { $0.key == key }) {
                 content(history)
                     .padding(.horizontal, Theme.gutter)
                     .padding(.top, 8)
@@ -125,7 +52,7 @@ struct ExerciseProgressView: View {
         }
         .scrollIndicators(.hidden)
         .background(AppBackground())
-        .navigationTitle(store.exerciseHistories.first { $0.key == key }?.name ?? "Exercise")
+        .navigationTitle(training.exercises.first { $0.key == key }?.name ?? "Exercise")
         .navigationBarTitleDisplayMode(.large)
         .toolbarBackground(Theme.background, for: .navigationBar)
     }

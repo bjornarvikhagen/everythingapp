@@ -1,13 +1,14 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Everything worth keeping, as one JSON file: every log entry plus the body profile.
+/// Everything worth keeping, as one JSON file: every log entry, the body profile and goals.
 /// Exported from Settings (e.g. to iCloud Drive) and imported back, merging by id.
 nonisolated struct Backup: Codable {
     var version = 1
     var exportedAt: Date
     var entries: [LogEntry]
     var profile: ProfileStore.Profile?
+    var goals: GoalsStore.Goals?
 }
 
 struct BackupDocument: FileDocument {

@@ -90,7 +90,7 @@ struct OpenAIStructuringService: StructuringService {
             "weight_kg": nullableNumber,
         ])
         let cardio = object([
-            "activity": ["type": "string", "enum": ["Run", "Ride", "Swim", "Walk", "Row", "Other"]],
+            "activity": ["type": "string", "enum": Activity.allCases.map(\.rawValue)],
             "distance_km": nullableNumber,
             "duration_minutes": nullableNumber,
             "run_type": ["type": ["string", "null"], "enum": RunType.allCases.map(\.rawValue) + [NSNull()]],
@@ -167,7 +167,7 @@ private struct StructuredReply: Decodable {
                     },
                     cardio: cardio.map {
                         CardioEntry(
-                            activity: $0.activity,
+                            activity: Activity(rawValue: $0.activity) ?? .other,
                             distanceKm: $0.distance_km,
                             duration: $0.duration_minutes.map { $0 * 60 },
                             runType: $0.run_type.flatMap(RunType.init(rawValue:)),

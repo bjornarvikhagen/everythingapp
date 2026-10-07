@@ -10,6 +10,7 @@ enum RecentLogModule {
         size: .wide,
         section: .today,
         enabledByDefault: false,
+        briefing: RecentLogBriefing.module,
         card: { RecentLogCard() },
         detail: { RecentLogDetail() }
     )

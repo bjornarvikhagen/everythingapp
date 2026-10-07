@@ -1,5 +1,49 @@
 import Foundation
 
+enum RaceDistance: CaseIterable {
+    case fiveK, tenK, half, marathon
+
+    var km: Double {
+        switch self {
+        case .fiveK: 5
+        case .tenK: 10
+        case .half: 21.0975
+        case .marathon: 42.195
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .fiveK: "5K"
+        case .tenK: "10K"
+        case .half: "Half marathon"
+        case .marathon: "Marathon"
+        }
+    }
+}
+
+/// A record a run can set.
+enum RunRecord: Hashable, Identifiable {
+    case distance(RaceDistance)
+    case longest
+    case fastestPace
+
+    var id: String { label }
+
+    var label: String {
+        switch self {
+        case .distance(let race): race.label
+        case .longest: "Longest run"
+        case .fastestPace: "Fastest pace"
+        }
+    }
+
+    /// Short text for badges: "5K PR", "Longest run".
+    var badge: String {
+        if case .distance(let race) = self { "\(race.label) PR" } else { label }
+    }
+}
+
 /// One run, from the log or from Apple Health.
 struct Run: Identifiable {
     enum Source {
@@ -17,8 +61,8 @@ struct Run: Identifiable {
     let elevationGainM: Double?
     let runType: RunType?
     let source: Source
-    /// Records this run set when it happened: "5K", "Longest run", "Fastest pace"…
-    var records: [String] = []
+    /// Records this run set when it happened.
+    var records: [RunRecord] = []
 
     var pace: Double? { duration.map { $0 / distanceKm } }
 
@@ -33,22 +77,18 @@ struct Run: Identifiable {
 /// about that distance (−2 % to +10 %), timed at the exact distance from their average pace.
 struct RunHistory {
     struct Record: Identifiable {
-        let label: String
+        let kind: RunRecord
         /// Time at the exact distance for distance records; nil for longest / fastest pace.
         let time: TimeInterval?
         let run: Run
-        var id: String { label }
+        var id: String { kind.id }
     }
 
     struct Prediction: Identifiable {
-        let label: String
+        let race: RaceDistance
         let time: TimeInterval
-        var id: String { label }
+        var id: String { race.label }
     }
-
-    static let raceDistances: [(label: String, km: Double)] = [
-        ("5K", 5), ("10K", 10), ("Half marathon", 21.0975), ("Marathon", 42.195),
-    ]
 
     /// Newest first.
     let runs: [Run]
@@ -66,7 +106,7 @@ struct RunHistory {
         var logged: [Run] = []
         for entry in entries {
             guard case .workout(let workout) = entry.payload else { continue }
-            for session in workout.cardio where session.activity == "Run" {
+            for session in workout.cardio where session.activity == .run {
                 guard let km = session.distanceKm, km > 0 else { continue }
                 let run = Run(
                     id: session.id.uuidString, date: entry.date, distanceKm: km, duration: session.duration,
@@ -101,24 +141,24 @@ struct RunHistory {
 
     /// Walks the runs oldest first and labels each record as it's set.
     private static func markRecords(_ chronological: [Run]) -> [Run] {
-        var bestTimes: [String: TimeInterval] = [:]
+        var bestTimes: [RaceDistance: TimeInterval] = [:]
         var longest = 0.0
         var fastestPace = Double.infinity
         return chronological.map { run in
             var run = run
-            for (label, km) in raceDistances where qualifies(run, for: km) {
-                let time = run.pace! * km
-                if time < bestTimes[label, default: .infinity] {
-                    bestTimes[label] = time
-                    run.records.append(label)
+            for race in RaceDistance.allCases where qualifies(run, for: race.km) {
+                let time = run.pace! * race.km
+                if time < bestTimes[race, default: .infinity] {
+                    bestTimes[race] = time
+                    run.records.append(.distance(race))
                 }
             }
             if run.distanceKm > longest {
-                if longest > 0 { run.records.append("Longest run") }
+                if longest > 0 { run.records.append(.longest) }
                 longest = run.distanceKm
             }
             if let pace = run.pace, run.distanceKm >= 3, pace < fastestPace {
-                if fastestPace < .infinity { run.records.append("Fastest pace") }
+                if fastestPace < .infinity { run.records.append(.fastestPace) }
                 fastestPace = pace
             }
             return run
@@ -128,16 +168,16 @@ struct RunHistory {
     // MARK: Records
 
     var records: [Record] {
-        var result: [Record] = Self.raceDistances.compactMap { label, km in
-            runs.filter { Self.qualifies($0, for: km) }
+        var result: [Record] = RaceDistance.allCases.compactMap { race in
+            runs.filter { Self.qualifies($0, for: race.km) }
                 .min { $0.pace! < $1.pace! }
-                .map { Record(label: label, time: $0.pace! * km, run: $0) }
+                .map { Record(kind: .distance(race), time: $0.pace! * race.km, run: $0) }
         }
         if let longest = runs.max(by: { $0.distanceKm < $1.distanceKm }) {
-            result.append(Record(label: "Longest run", time: nil, run: longest))
+            result.append(Record(kind: .longest, time: nil, run: longest))
         }
         if let fastest = runs.filter({ $0.distanceKm >= 3 && $0.pace != nil }).min(by: { $0.pace! < $1.pace! }) {
-            result.append(Record(label: "Fastest pace", time: nil, run: fastest))
+            result.append(Record(kind: .fastestPace, time: nil, run: fastest))
         }
         return result
     }
@@ -153,7 +193,7 @@ struct RunHistory {
         guard let basis = runs
             .filter({ $0.date >= cutoff && $0.distanceKm >= 4.8 && $0.duration != nil && $0.runType != .intervals })
             .min(by: { riegel($0, 10) < riegel($1, 10) }) else { return nil }
-        return (basis, Self.raceDistances.map { Prediction(label: $0.label, time: riegel(basis, $0.km)) })
+        return (basis, RaceDistance.allCases.map { Prediction(race: $0, time: riegel(basis, $0.km)) })
     }
 
     // MARK: Volume

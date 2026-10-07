@@ -53,7 +53,7 @@ final class WeeklyReviewStore {
         return DateInterval(start: previousStart, end: current.start)
     }
 
-    func refreshIfNeeded(entries: EntryStore, portfolio: PortfolioStore, health: HealthStore, profile: ProfileStore, force: Bool = false) async {
+    func refreshIfNeeded(context: BriefingContext, force: Bool = false) async {
         guard let client, !isWriting else { return }
         let week = Self.targetWeek()
         if !force, let review, Calendar.current.isDate(review.weekStart, inSameDayAs: week.start) {
@@ -63,14 +63,9 @@ final class WeeklyReviewStore {
         isWriting = true
         defer { isWriting = false }
 
-        let briefing = WeeklyBriefing(
-            week: week,
-            entries: entries.entries,
-            exercises: entries.exerciseHistories,
-            portfolio: portfolio.snapshot,
-            health: health,
-            estimator: profile.estimator(using: entries)
-        )
+        var context = context
+        context.week = week
+        let briefing = WeeklyBriefing(context: context)
         do {
             let reply = try await client.json(
                 Reply.self,

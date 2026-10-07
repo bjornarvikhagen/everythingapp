@@ -120,9 +120,9 @@ struct WorkoutSummaryView: View {
 
             ForEach(workout.cardio) { session in
                 HStack(spacing: 10) {
-                    Image(systemName: Self.icon(for: session.activity))
+                    Image(systemName: session.activity.icon)
                         .foregroundStyle(Theme.Tint.workouts)
-                    Text(session.activity).foregroundStyle(Theme.textPrimary)
+                    Text(session.activity.label).foregroundStyle(Theme.textPrimary)
                     Spacer(minLength: 8)
                     if let km = session.distanceKm {
                         Text(Fmt.km(km)).foregroundStyle(Theme.textPrimary)
@@ -171,16 +171,6 @@ struct WorkoutSummaryView: View {
         if let max = session.maxHeartRate { parts.append("max \(max)") }
         if let up = session.elevationGainM { parts.append("↑ \(Int(up)) m") }
         return parts.joined(separator: " · ")
-    }
-
-    static func icon(for activity: String) -> String {
-        switch activity {
-        case "Run": "figure.run"
-        case "Ride": "figure.outdoor.cycle"
-        case "Swim": "figure.pool.swim"
-        case "Row": "figure.rower"
-        default: "figure.walk"
-        }
     }
 }
 

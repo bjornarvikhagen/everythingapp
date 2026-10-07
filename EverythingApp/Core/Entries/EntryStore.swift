@@ -9,7 +9,19 @@ import SwiftData
 @Observable
 final class EntryStore {
     /// Newest first.
-    private(set) var entries: [LogEntry]
+    private(set) var entries: [LogEntry] {
+        didSet {
+            rebuildDerived()
+            onChange?()
+        }
+    }
+
+    /// Derived once per change rather than on every read (cards read these each render).
+    private(set) var workouts: [(entry: LogEntry, workout: Workout)] = []
+    private(set) var weights: [(entry: LogEntry, kg: Double)] = []
+
+    /// Called after every change to `entries` (add, edit, delete, reload).
+    @ObservationIgnored var onChange: (() -> Void)?
 
     @ObservationIgnored private let container: ModelContainer?
     @ObservationIgnored private let logger = Logger(subsystem: "EverythingApp", category: "EntryStore")
@@ -19,6 +31,7 @@ final class EntryStore {
     init(entries: [LogEntry] = []) {
         container = nil
         self.entries = entries.sorted { $0.date > $1.date }
+        rebuildDerived()
     }
 
     /// Backed by a SwiftData database. With the iCloud entitlement (see `ICLOUD_SYNC` in
@@ -122,15 +135,12 @@ final class EntryStore {
 
     // MARK: Queries used by modules
 
-    var workouts: [(entry: LogEntry, workout: Workout)] {
-        entries.compactMap { entry -> (entry: LogEntry, workout: Workout)? in
+    private func rebuildDerived() {
+        workouts = entries.compactMap { entry -> (entry: LogEntry, workout: Workout)? in
             guard case .workout(let workout) = entry.payload else { return nil }
             return (entry, workout)
         }
-    }
-
-    var weights: [(entry: LogEntry, kg: Double)] {
-        entries.compactMap { entry -> (entry: LogEntry, kg: Double)? in
+        weights = entries.compactMap { entry -> (entry: LogEntry, kg: Double)? in
             guard case .weight(let kg) = entry.payload else { return nil }
             return (entry, kg)
         }

@@ -10,6 +10,7 @@ enum StepsModule {
         tint: Theme.Tint.steps,
         size: .tile,
         section: .today,
+        briefing: StepsBriefing.module,
         card: { StepsCard() },
         detail: { StepsDetail() }
     )
@@ -17,12 +18,13 @@ enum StepsModule {
 
 struct StepsCard: View {
     @Environment(HealthStore.self) private var health
+    @Environment(GoalsStore.self) private var goals
 
     var body: some View {
         if health.status == .connected, let steps = health.steps {
-            let progress = Double(steps.today) / Double(HealthStore.stepGoal)
+            let progress = Double(steps.today) / Double(goals.goals.steps)
             StatTile(value: Fmt.number(steps.today)) {
-                Text("\(Int(progress * 100)) % of \(Fmt.number(HealthStore.stepGoal / 1000))k")
+                Text("\(Int(progress * 100)) % of \(Fmt.number(goals.goals.steps / 1000))k")
                     .foregroundStyle(progress >= 1 ? Theme.positive : Theme.textTertiary)
             }
         } else {
@@ -35,6 +37,7 @@ struct StepsCard: View {
 
 struct StepsDetail: View {
     @Environment(HealthStore.self) private var health
+    @Environment(GoalsStore.self) private var goals
 
     var body: some View {
         if health.status == .connected, let steps = health.steps {
@@ -42,13 +45,13 @@ struct StepsDetail: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         BigValue(text: Fmt.number(steps.today), size: 40)
-                        Text("of \(Fmt.number(HealthStore.stepGoal)) steps today")
+                        Text("of \(Fmt.number(goals.goals.steps)) steps today")
                             .font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()
                     ProgressRing(
-                        progress: Double(steps.today) / Double(HealthStore.stepGoal),
+                        progress: Double(steps.today) / Double(goals.goals.steps),
                         tint: Theme.Tint.steps,
                         lineWidth: 8
                     )
@@ -64,7 +67,7 @@ struct StepsDetail: View {
                         .cornerRadius(5)
                         .foregroundStyle(Calendar.current.isDateInToday(day.date) ? Theme.Tint.steps : Theme.Tint.steps.opacity(0.35))
                     }
-                    RuleMark(y: .value("Goal", HealthStore.stepGoal))
+                    RuleMark(y: .value("Goal", goals.goals.steps))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                         .foregroundStyle(.white.opacity(0.25))
                 }

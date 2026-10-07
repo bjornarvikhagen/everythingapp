@@ -78,7 +78,7 @@ nonisolated struct EnergyEstimator {
     /// Distance covered on foot. Excluded from steps so a logged run isn't counted twice.
     static func onFootKm(_ workout: Workout) -> Double {
         workout.cardio
-            .filter { $0.activity == "Run" || $0.activity == "Walk" }
+            .filter(\.activity.isOnFoot)
             .compactMap(\.distanceKm)
             .reduce(0, +)
     }
@@ -88,14 +88,14 @@ nonisolated struct EnergyEstimator {
         let met: (Double) -> Double
     }
 
-    private static func cardioProfile(_ activity: String) -> CardioProfile {
+    private static func cardioProfile(_ activity: Activity) -> CardioProfile {
         switch activity {
-        case "Run": CardioProfile(typicalKmh: 10) { min(max($0, 6), 19) }  // ≈ 1 MET per km/h
-        case "Walk": CardioProfile(typicalKmh: 5) { min(max(0.85 * $0 - 0.75, 2.5), 8) }
-        case "Ride": CardioProfile(typicalKmh: 22) { min(max(0.36 * $0, 4), 16) }
-        case "Swim": CardioProfile(typicalKmh: 2.5) { _ in 7 }
-        case "Row": CardioProfile(typicalKmh: 12) { _ in 7 }
-        default: CardioProfile(typicalKmh: 8) { _ in 6 }
+        case .run: CardioProfile(typicalKmh: 10) { min(max($0, 6), 19) }  // ≈ 1 MET per km/h
+        case .walk: CardioProfile(typicalKmh: 5) { min(max(0.85 * $0 - 0.75, 2.5), 8) }
+        case .ride: CardioProfile(typicalKmh: 22) { min(max(0.36 * $0, 4), 16) }
+        case .swim: CardioProfile(typicalKmh: 2.5) { _ in 7 }
+        case .row: CardioProfile(typicalKmh: 12) { _ in 7 }
+        case .other: CardioProfile(typicalKmh: 8) { _ in 6 }
         }
     }
 

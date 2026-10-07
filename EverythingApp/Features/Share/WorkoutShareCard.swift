@@ -116,14 +116,26 @@ struct WorkoutShareSummary {
 }
 
 /// A workout as a shareable card, in the style of a trading P&L card: one big number,
-/// how it moved since last time, the trend, then the detail. Fixed size so the rendered
-/// image is the same everywhere (1080 × 1350 at 3x).
+/// how it moved since last time, the trend, then the detail. 360 pt wide (1080 px at 3x);
+/// 4:5 for up to five activities, then a row taller for each one after, up to ten.
 struct WorkoutShareCard: View {
     let summary: WorkoutShareSummary
 
-    static let size = CGSize(width: 360, height: 450)
+    static let width: CGFloat = 360
+    private static let baseHeight: CGFloat = 450
+    /// Rows the base height holds, how tall each one after that is, and the most shown.
+    private static let baseRows = 5
+    private static let rowHeight: CGFloat = 22
+    static let maxRows = 10
+
+    /// Taller for longer sessions, so every activity up to `maxRows` shows.
+    static func height(for summary: WorkoutShareSummary) -> CGFloat {
+        let lines = min(summary.rows.count, maxRows) + (summary.rows.count > maxRows ? 1 : 0)
+        return baseHeight + rowHeight * CGFloat(max(0, lines - baseRows))
+    }
+
     private let tint = Theme.Tint.workouts
-    private let maxRows = 5
+    private var maxRows: Int { Self.maxRows }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -172,7 +184,7 @@ struct WorkoutShareCard: View {
             }
         }
         .padding(24)
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .frame(width: Self.width, height: Self.height(for: summary), alignment: .topLeading)
         .background(background)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .environment(\.colorScheme, .dark)
@@ -326,11 +338,17 @@ struct WorkoutShareSheet: View {
         NavigationStack {
             VStack(spacing: 24) {
                 if let summary {
-                    WorkoutShareCard(summary: summary)
-                        .shadow(color: Theme.Tint.workouts.opacity(0.15), radius: 30)
-                        .onAppear { render(summary) }
+                    // Long sessions make a tall card: shrink the preview to fit, not the image.
+                    GeometryReader { geo in
+                        let size = CGSize(width: WorkoutShareCard.width, height: WorkoutShareCard.height(for: summary))
+                        let scale = min(1, geo.size.width / size.width, geo.size.height / size.height)
+                        WorkoutShareCard(summary: summary)
+                            .shadow(color: Theme.Tint.workouts.opacity(0.15), radius: 30)
+                            .scaleEffect(scale, anchor: .top)
+                            .frame(width: geo.size.width, height: size.height * scale, alignment: .top)
+                    }
+                    .onAppear { render(summary) }
                 }
-                Spacer(minLength: 0)
                 if let image, let summary {
                     ShareLink(item: image, preview: SharePreview(summary.title, image: image)) {
                         Label("Share", systemImage: "square.and.arrow.up")

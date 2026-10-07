@@ -6,12 +6,23 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		EA0000000000000000000029 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EA000000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA0000000000000000000006;
+			remoteInfo = EverythingApp;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		EA0000000000000000000001 /* EverythingApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EverythingApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EA0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EA0000000000000000000012 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
 		EA0000000000000000000013 /* EverythingApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = EverythingApp.entitlements; sourceTree = "<group>"; };
 		EA0000000000000000000014 /* EverythingApp-iCloud.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "EverythingApp-iCloud.entitlements"; sourceTree = "<group>"; };
+		EA0000000000000000000020 /* EverythingAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EverythingAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -20,10 +31,22 @@
 			path = EverythingApp;
 			sourceTree = "<group>";
 		};
+		EA0000000000000000000021 /* EverythingAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EverythingAppTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		EA0000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA0000000000000000000027 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -38,6 +61,7 @@
 			children = (
 				EA0000000000000000000002 /* EverythingApp */,
 				EA0000000000000000000011 /* Config */,
+				EA0000000000000000000021 /* EverythingAppTests */,
 				EA0000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				EA0000000000000000000001 /* EverythingApp.app */,
+				EA0000000000000000000020 /* EverythingAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -86,6 +111,29 @@
 			productReference = EA0000000000000000000001 /* EverythingApp.app */;
 			productType = "com.apple.product-type.application";
 		};
+		EA0000000000000000000022 /* EverythingAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EA0000000000000000000023 /* Build configuration list for PBXNativeTarget "EverythingAppTests" */;
+			buildPhases = (
+				EA0000000000000000000026 /* Sources */,
+				EA0000000000000000000027 /* Frameworks */,
+				EA0000000000000000000028 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EA000000000000000000002A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				EA0000000000000000000021 /* EverythingAppTests */,
+			);
+			name = EverythingAppTests;
+			packageProductDependencies = (
+			);
+			productName = EverythingAppTests;
+			productReference = EA0000000000000000000020 /* EverythingAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -98,6 +146,10 @@
 				TargetAttributes = {
 					EA0000000000000000000006 = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					EA0000000000000000000022 = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = EA0000000000000000000006;
 					};
 				};
 			};
@@ -116,12 +168,20 @@
 			projectRoot = "";
 			targets = (
 				EA0000000000000000000006 /* EverythingApp */,
+				EA0000000000000000000022 /* EverythingAppTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		EA0000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA0000000000000000000028 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -138,7 +198,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EA0000000000000000000026 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EA000000000000000000002A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EA0000000000000000000006 /* EverythingApp */;
+			targetProxy = EA0000000000000000000029 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		EA000000000000000000000C /* Debug */ = {
@@ -302,6 +377,46 @@
 			};
 			name = Release;
 		};
+		EA0000000000000000000024 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bjornarvikhagen.everythingappTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EverythingApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EverythingApp";
+			};
+			name = Debug;
+		};
+		EA0000000000000000000025 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bjornarvikhagen.everythingappTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EverythingApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EverythingApp";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -319,6 +434,15 @@
 			buildConfigurations = (
 				EA000000000000000000000C /* Debug */,
 				EA000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EA0000000000000000000023 /* Build configuration list for PBXNativeTarget "EverythingAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EA0000000000000000000024 /* Debug */,
+				EA0000000000000000000025 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

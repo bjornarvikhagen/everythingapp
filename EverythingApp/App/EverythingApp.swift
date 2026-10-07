@@ -2,16 +2,28 @@ import SwiftUI
 
 @main
 struct EverythingApp: App {
-    @State private var app = AppModel()
+    /// Unit tests run inside the app. Under them, don't start the real app: no network,
+    /// database or Health access.
+    private static let isHostingTests = ProcessInfo.processInfo.environment.keys.contains { $0.hasPrefix("XCTest") }
+
+    @State private var app: AppModel? = isHostingTests ? nil : AppModel()
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .appEnvironment(app)
-                .environment(\.structuringService, OpenAIStructuringService.fromBundle() ?? MockStructuringService())
-                .preferredColorScheme(.dark)
-                .tint(Theme.glow)
+            if let app {
+                root(app)
+            } else {
+                Color.clear
+            }
         }
+    }
+
+    private func root(_ app: AppModel) -> some View {
+        RootView()
+            .appEnvironment(app)
+            .environment(\.structuringService, OpenAIStructuringService.fromBundle() ?? MockStructuringService())
+            .preferredColorScheme(.dark)
+            .tint(Theme.glow)
     }
 }
 

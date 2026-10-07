@@ -84,9 +84,9 @@ final class EntryStore {
     }
 
     /// Entries may be back-dated, so the list is re-sorted rather than prepended to.
+    /// One assignment, so observers see a single change.
     func add(_ new: [LogEntry]) {
-        entries.append(contentsOf: new)
-        entries.sort { $0.date > $1.date }
+        entries = (entries + new).sorted { $0.date > $1.date }
 
         guard let context = container?.mainContext else { return }
         do {
@@ -102,8 +102,9 @@ final class EntryStore {
     /// Replaces the entry with the same id (e.g. after editing it).
     func update(_ entry: LogEntry) {
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
-        entries[index] = entry
-        entries.sort { $0.date > $1.date }
+        var updated = entries
+        updated[index] = entry
+        entries = updated.sorted { $0.date > $1.date }
 
         guard let context = container?.mainContext else { return }
         let id = entry.id

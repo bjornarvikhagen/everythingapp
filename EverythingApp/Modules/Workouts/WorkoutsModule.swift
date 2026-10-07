@@ -4,7 +4,7 @@ enum WorkoutsModule {
     static let module = DashboardModule(
         id: "workouts",
         title: "Workouts",
-        subtitle: "Gym and other sessions this week (runs live under Running)",
+        subtitle: "Gym sessions, lifting wins, strength goals and next-session targets",
         icon: "figure.strengthtraining.traditional",
         tint: Theme.Tint.workouts,
         size: .wide,
@@ -19,6 +19,7 @@ enum WorkoutsModule {
 struct WorkoutsCard: View {
     @Environment(EntryStore.self) private var store
     @Environment(ProfileStore.self) private var profile
+    @Environment(TrainingStore.self) private var training
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -26,6 +27,10 @@ struct WorkoutsCard: View {
             Text("this week")
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
+            let wins = winsThisWeek
+            if wins > 0 {
+                LiftWinBadge(text: wins == 1 ? "1 win" : "\(wins) wins")
+            }
             Spacer(minLength: 12)
             if let last = store.nonRunWorkouts.first {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -45,6 +50,11 @@ struct WorkoutsCard: View {
 }
 
 extension WorkoutsCard {
+    fileprivate var winsThisWeek: Int {
+        let week = TrainingCalendar.week()
+        return LiftWin.headlines(training.wins).filter { week.contains($0.date) }.count
+    }
+
     fileprivate func kcal(_ workout: Workout) -> [String] {
         guard let estimator = profile.estimator(using: store) else { return [] }
         return ["≈ \(Fmt.number(Int(estimator.estimate(workout).kcal))) kcal"]
@@ -65,6 +75,12 @@ struct WorkoutsDetail: View {
                     tint: Theme.Tint.workouts
                 )
             }
+            StrengthGoalsSection()
+            NextSessionSection()
+            if !training.exercises.isEmpty {
+                LiftWinsSection()
+            }
+
             let exercises = training.exercises
             if !exercises.isEmpty {
                 SectionLabel(title: "Exercises")
@@ -85,7 +101,12 @@ struct WorkoutsDetail: View {
 
             ForEach(store.nonRunWorkouts, id: \.entry.id) { item in
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel(title: "\(Fmt.day(item.entry.date)) · \(Fmt.time(item.entry.date))")
+                    HStack(spacing: 6) {
+                        SectionLabel(title: "\(Fmt.day(item.entry.date)) · \(Fmt.time(item.entry.date))")
+                        ForEach(LiftWin.headlines(training.wins.filter { $0.entryID == item.entry.id }).prefix(2)) {
+                            LiftWinBadge(text: $0.badge, icon: $0.icon)
+                        }
+                    }
                     WorkoutSummaryView(workout: item.workout)
                         .card()
                         .editable(item.entry)

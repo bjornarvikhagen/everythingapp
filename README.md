@@ -48,7 +48,13 @@ It then shows on the dashboard under its section and as a toggle in Settings, wh
 - **Siri, Shortcuts, Action Button:** the "Log anything" App Shortcut ("Log in Everything App") asks what to log and saves it without opening the app.
 - **Sessions in pieces:** a workout logged within an hour of another is added to that session (exercise by exercise at the gym). The review step says so and offers "Keep separate".
 - **Editing:** tap an entry on a detail screen to edit it; long-press for Edit / Delete. Workouts can also be changed with a prompt ("rows were 36 kg, add 3x8 dips"): the editor shows what would change, and you accept or reject it.
-- **Sharing:** long-press a workout → Share for a P&L-style card (big number, change vs last comparable session, trend, records) as an image.
+- **Sharing:** tap a workout and use the share button (or long-press → Share) for a P&L-style card (big number, change vs last comparable session, trend, records) as an image.
+
+## Lifting
+
+- **Wins** (`LiftWin`): weight, est. 1RM, rep and volume PRs per exercise, plate milestones on barbell lifts (1 plate = 60 kg … 4 = 180 kg), rep milestones on bodyweight moves, biggest session and all-time tonnage. The first session of an exercise is its baseline, not a record. Shown on capture review, the Workouts card and detail, share cards and to Luna.
+- **Next session** (`StrengthCoach`): heavy work (≤ 5 reps) adds weight at the same reps; otherwise double progression (add reps up to the top of the range, then add weight and drop to its bottom); three sessions without progress suggest a 10 % deload.
+- **Strength goals**: per exercise, e.g. 85 kg × 5 by a date. Suggestions follow your own est. 1RM trend (kept to 0.5–2 % a week, 1 % without enough history) and snap to the next plate milestone when it's within reach. Progress runs from where you stood when the goal was set.
 
 ## Data
 

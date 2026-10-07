@@ -9,6 +9,7 @@ struct EntryEditor: View {
     /// Opened from "Edit with AI": focus the prompt instead of the form.
     private let startWithPrompt: Bool
     @State private var draft: LogEntry
+    @State private var isSharing = false
 
     init(entry: LogEntry, startWithPrompt: Bool = false) {
         original = entry
@@ -66,6 +67,15 @@ struct EntryEditor: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
+                if case .workout = draft.payload {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            isSharing = true
+                        } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         store.update(cleaned)
@@ -76,6 +86,10 @@ struct EntryEditor: View {
             }
         }
         .presentationBackground(Theme.background)
+        // Shares what's on screen, unsaved edits included.
+        .sheet(isPresented: $isSharing) {
+            WorkoutShareSheet(entry: cleaned)
+        }
     }
 
     // MARK: Payload bindings

@@ -53,6 +53,21 @@ struct TrainingCalendar {
         days.filter { interval.contains($0.key) && $0.value.isActive }.count
     }
 
+    func strengthDays(in interval: DateInterval) -> Int {
+        days.filter { interval.contains($0.key) && $0.value.strength }.count
+    }
+
+    /// Weeks in a row with at least one lifting session, counted like `weekStreak`.
+    func liftingWeekStreak(now: Date = .now) -> Int {
+        var offset = strengthDays(in: Self.week(offset: 0, from: now)) > 0 ? 0 : -1
+        var streak = 0
+        while strengthDays(in: Self.week(offset: offset, from: now)) > 0 {
+            streak += 1
+            offset -= 1
+        }
+        return streak
+    }
+
     /// Monday of the week `offset` weeks from the one containing `date`.
     static func weekStart(offset: Int = 0, from date: Date = .now) -> Date {
         let start = calendar.dateInterval(of: .weekOfYear, for: date)!.start

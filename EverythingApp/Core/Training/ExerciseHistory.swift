@@ -4,6 +4,8 @@ import Foundation
 struct ExerciseHistory: Identifiable {
     struct Session: Identifiable {
         let date: Date
+        /// The logged workout this session is part of.
+        var entryID: LogEntry.ID? = nil
         let sets: Int
         let reps: Int
         /// Heaviest weight that session; nil for bodyweight.
@@ -27,6 +29,8 @@ struct ExerciseHistory: Identifiable {
     var id: String { key }
     var isBodyweight: Bool { sessions.allSatisfy { $0.weightKg == nil } }
     var best: Session? { sessions.max { $0.score < $1.score } }
+    /// Best estimated one-rep max ever; nil for bodyweight.
+    var bestEstimatedMax: Double? { sessions.compactMap(\.estimatedMax).max() }
     var latest: Session? { sessions.last }
 
     /// "Seated Rows " and "seated row" are the same exercise.
@@ -45,7 +49,8 @@ extension ExerciseHistory {
             return (entry, workout)
         }
         var byKey: [String: (name: String, sessions: [ExerciseHistory.Session])] = [:]
-        for (entry, workout) in workouts.reversed() {  // oldest first
+        // Oldest first, whatever order the entries came in (drafts are appended to the log).
+        for (entry, workout) in workouts.sorted(by: { $0.0.date < $1.0.date }) {
             // Same exercise twice in one workout counts as one session.
             let grouped = Dictionary(grouping: workout.exercises) { ExerciseHistory.key(for: $0.name) }
             for (key, rows) in grouped {
@@ -53,6 +58,7 @@ extension ExerciseHistory {
                 let top = rows.max { ($0.weightKg ?? 0, $0.reps) < ($1.weightKg ?? 0, $1.reps) }!
                 let session = ExerciseHistory.Session(
                     date: entry.date,
+                    entryID: entry.id,
                     sets: rows.reduce(0) { $0 + $1.sets },
                     reps: top.reps,
                     weightKg: heaviest,

@@ -68,7 +68,7 @@ struct GoalsSection: View {
         } header: {
             Text("Goals")
         } footer: {
-            Text("Used by Energy & food, Steps, Running and Luna.")
+            Text("Used by Energy & food, Steps, Running and Luna. Strength goals are set per exercise under Workouts.")
         }
         .listRowBackground(Theme.surface)
     }

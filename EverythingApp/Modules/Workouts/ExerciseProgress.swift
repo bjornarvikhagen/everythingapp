@@ -71,6 +71,8 @@ struct ExerciseProgressView: View {
                 }
             }
 
+            ExerciseCoachCard(history: history)
+
             if history.sessions.count > 1 {
                 VStack(spacing: 12) {
                     if metrics.count > 1 {

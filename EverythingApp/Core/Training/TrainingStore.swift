@@ -9,11 +9,18 @@ final class TrainingStore {
     private(set) var runs = RunHistory(entries: [], healthRuns: [])
     private(set) var exercises: [ExerciseHistory] = []
     private(set) var calendar = TrainingCalendar(entries: [], runs: [])
+    /// Lifting records and milestones, newest first.
+    private(set) var wins: [LiftWin] = []
 
     func rebuild(entries: [LogEntry], healthRuns: [HealthRun]) {
         runs = RunHistory(entries: entries, healthRuns: healthRuns)
         exercises = ExerciseHistory.all(from: entries)
         calendar = TrainingCalendar(entries: entries, runs: runs.runs)
+        wins = LiftWin.all(from: entries, exercises: exercises)
+    }
+
+    func exercise(_ key: String) -> ExerciseHistory? {
+        exercises.first { $0.key == key }
     }
 
     /// Load depends on the current time, so it's worked out when asked for.

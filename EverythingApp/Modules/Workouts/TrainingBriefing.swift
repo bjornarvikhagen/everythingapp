@@ -2,7 +2,10 @@ import Foundation
 
 enum TrainingBriefing {
     static var module: ModuleBriefing {
-        ModuleBriefing(daily: { daily($0) + consistencyDaily($0) }, weekly: { weekly($0) + consistencyWeekly($0) })
+        ModuleBriefing(
+            daily: { daily($0) + strengthDaily($0) + consistencyDaily($0) },
+            weekly: { weekly($0) + strengthWeekly($0) + consistencyWeekly($0) }
+        )
     }
 
     private static func workouts(_ c: BriefingContext, in interval: DateInterval? = nil) -> [(Date, Workout)] {
@@ -58,12 +61,59 @@ enum TrainingBriefing {
         for (date, workout) in this.reversed() {
             lines.append("  - \(Fmt.day(date)): \(workout.title ?? "Workout"): \(workout.summary)")
         }
-        let records = c.training.exercises.flatMap { history in
-            history.sessions.filter { $0.isRecord && c.week.contains($0.date) && history.sessions.count > 1 }
-                .map { "\(history.name) \($0.weightKg.map(Fmt.kg) ?? "\($0.reps) reps")" }
+        return lines
+    }
+
+    // MARK: Strength (wins, goals, next targets)
+
+    private static func describe(_ wins: [LiftWin]) -> String {
+        wins.map { "\($0.title) (\($0.value))" }.joined(separator: "; ")
+    }
+
+    private static func goalLines(_ c: BriefingContext) -> [String] {
+        c.goals.strength.map { goal in
+            let progress = StrengthCoach.progress(of: goal, history: c.training.exercise(goal.exerciseKey), now: c.now)
+            var parts = ["\(goal.exercise) \(goal.target)"]
+            if let deadline = goal.deadline { parts.append("by \(Fmt.day(deadline))") }
+            if let achieved = progress.achievedAt {
+                parts.append("ACHIEVED \(Fmt.day(achieved))")
+            } else {
+                parts.append("\(Int(progress.fraction * 100)) % of the way")
+                if let onTrack = progress.onTrack { parts.append(onTrack ? "on track" : "behind schedule") }
+                if let best = progress.best { parts.append("best since set \(best)") }
+            }
+            return "  - " + parts.joined(separator: ", ")
         }
-        if !records.isEmpty {
-            lines.append("- New personal bests: " + records.joined(separator: "; "))
+    }
+
+    static func strengthDaily(_ c: BriefingContext) -> [String] {
+        guard !c.training.exercises.isEmpty else { return [] }
+        var lines = ["STRENGTH", "- Lifting week streak: \(c.training.calendar.liftingWeekStreak(now: c.now)) weeks"]
+        let recent = LiftWin.headlines(c.training.wins).filter { $0.date >= c.now.addingTimeInterval(-7 * 86_400) }
+        if !recent.isEmpty {
+            lines.append("- Wins in the last 7 days: " + describe(recent))
+        }
+        if !c.goals.strength.isEmpty {
+            lines.append("- Goals:")
+            lines += goalLines(c)
+        }
+        let next = StrengthCoach.nextSessions(c.training.exercises, now: c.now).prefix(4)
+        if !next.isEmpty {
+            lines.append("- Next-session targets: " + next.map { "\($0.exercise) \($0.target)" }.joined(separator: "; "))
+        }
+        return lines
+    }
+
+    static func strengthWeekly(_ c: BriefingContext) -> [String] {
+        let wins = LiftWin.headlines(c.training.wins).filter { c.week.contains($0.date) }
+        guard !wins.isEmpty || !c.goals.strength.isEmpty else { return [] }
+        var lines = ["STRENGTH"]
+        if !wins.isEmpty {
+            lines.append("- Lifting wins this week (records and milestones): " + describe(wins))
+        }
+        if !c.goals.strength.isEmpty {
+            lines.append("- Goals:")
+            lines += goalLines(c)
         }
         return lines
     }

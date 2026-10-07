@@ -77,17 +77,12 @@ struct WorkoutShareSummary {
             ].compactMap { $0 }.joined(separator: " · "))
         }
 
-        let exerciseRecords = training.exercises.compactMap { history -> String? in
-            // The first time an exercise is logged is trivially its best; not a record.
-            guard let index = history.sessions.firstIndex(where: { $0.date == entry.date }), index > 0,
-                  history.sessions[index].isRecord else { return nil }
-            return "\(history.name) PR"
-        }
+        let liftRecords = LiftWin.headlines(training.wins.filter { $0.entryID == entry.id }).map(\.badge)
         let runRecords = training.runs.runs
             .filter { $0.loggedEntry?.id == entry.id }
             .flatMap(\.records)
             .map(\.badge)
-        records = exerciseRecords + runRecords
+        records = liftRecords + runRecords
     }
 
     /// Up to the last 7 earlier values, then this one; oldest first.

@@ -61,9 +61,7 @@ struct CaptureView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             SectionLabel(title: "Structured by \(service.name)")
                             if !newRecords.isEmpty {
-                                Label("New record: \(newRecords.joined(separator: ", "))", systemImage: "trophy.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Theme.Tint.running)
+                                WinsBanner(wins: newRecords)
                             }
                             ForEach($drafts) { $draft in
                                 EntryPreviewCard(payload: draft.payload, date: $draft.date)
@@ -218,16 +216,25 @@ struct CaptureView: View {
         )
     }
 
-    /// Running records the drafts would set, checked against every logged and Health run.
+    /// Records and milestones the drafts would set: runs against every logged and Health
+    /// run, lifts against the whole log.
     private var newRecords: [String] {
-        let draftEntries = drafts.map { LogEntry(date: $0.date, payload: $0.payload) }
-        let draftRunIDs = Set(draftEntries.flatMap { entry -> [String] in
-            guard case .workout(let workout) = entry.payload else { return [] }
-            return workout.cardio.map(\.id.uuidString)
-        })
-        guard !draftRunIDs.isEmpty else { return [] }
-        let history = RunHistory(entries: store.entries + draftEntries, healthRuns: health.runs)
-        return history.runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records).map(\.badge)
+        let draftEntries = drafts.map { LogEntry(id: $0.id, date: $0.date, payload: $0.payload) }
+        let workouts = draftEntries.compactMap { entry -> Workout? in
+            if case .workout(let workout) = entry.payload { workout } else { nil }
+        }
+        guard !workouts.isEmpty else { return [] }
+
+        let draftRunIDs = Set(workouts.flatMap { $0.cardio.map(\.id.uuidString) })
+        let runs = draftRunIDs.isEmpty ? [] : RunHistory(entries: store.entries + draftEntries, healthRuns: health.runs)
+            .runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records).map(\.badge)
+
+        let draftIDs = Set(draftEntries.map(\.id))
+        let all = store.entries + draftEntries
+        let lifts = workouts.allSatisfy(\.exercises.isEmpty) ? [] : LiftWin.headlines(
+            LiftWin.all(from: all, exercises: ExerciseHistory.all(from: all)).filter { draftIDs.contains($0.entryID) }
+        ).map(\.badge)
+        return lifts + runs
     }
 
     /// The logged workout this draft will be added to, if any.
@@ -291,6 +298,34 @@ struct CaptureView: View {
         )
         savedCount += 1
         dismiss()
+    }
+}
+
+/// Records and milestones a draft would set, shown above it in the review step.
+private struct WinsBanner: View {
+    let wins: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(wins.count == 1 ? "New record" : "\(wins.count) new records", systemImage: "trophy.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.Tint.win)
+            ForEach(wins, id: \.self) { win in
+                Text(win)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+                .fill(Theme.Tint.win.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+                .strokeBorder(Theme.Tint.win.opacity(0.25), lineWidth: 1)
+        )
     }
 }
 

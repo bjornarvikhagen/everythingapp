@@ -49,6 +49,26 @@ extension EntryStore {
             ))
         ))
 
+        // Earlier lifting, so progress, wins and suggestions have history to work from.
+        for (days, step) in [(24, 0.0), (17, 2.5), (10, 5.0)] {
+            entries.append(LogEntry(date: ago(days: days, hours: 2), payload: .workout(Workout(
+                title: "Push",
+                exercises: [ExerciseEntry(name: "Bench press", sets: 4, reps: 8, weightKg: 62.5 + step)]
+            ))))
+        }
+        for (days, kg) in [(20, 90.0), (13, 95.0), (6, 100.0)] {
+            entries.append(LogEntry(date: ago(days: days, hours: 2), payload: .workout(Workout(
+                title: "Legs",
+                exercises: [ExerciseEntry(name: "Squat", sets: 3, reps: 5, weightKg: kg)]
+            ))))
+        }
+        for (days, kg) in [(15, 30.0), (8, 32.0)] {
+            entries.append(LogEntry(date: ago(days: days, hours: 2), payload: .workout(Workout(
+                title: "Pull",
+                exercises: [ExerciseEntry(name: "Seated rows", sets: 2, reps: 10, weightKg: kg)]
+            ))))
+        }
+
         // Meals today.
         entries.append(LogEntry(
             date: ago(days: 0, hours: 2),

@@ -20,8 +20,9 @@ enum TrainingBriefing {
         let workouts = workouts(c)
         guard !workouts.isEmpty else { return ["TRAINING: no workouts logged yet."] }
 
-        let countThis = workouts.filter { RunHistory.week(offset: 0).contains($0.0) }.count
-        let countLast = workouts.filter { RunHistory.week(offset: -1).contains($0.0) }.count
+        let thisWeek = TrainingCalendar.week(offset: 0), lastWeek = TrainingCalendar.week(offset: -1)
+        let countThis = workouts.count { thisWeek.contains($0.0) }
+        let countLast = workouts.count { lastWeek.contains($0.0) }
 
         var lines = ["TRAINING", "- Sessions this week: \(countThis); last week: \(countLast)"]
         lines.append("- Recent workouts, newest first:")
@@ -89,7 +90,7 @@ enum TrainingBriefing {
     static func strengthDaily(_ c: BriefingContext) -> [String] {
         guard !c.training.exercises.isEmpty else { return [] }
         var lines = ["STRENGTH", "- Lifting week streak: \(c.training.calendar.liftingWeekStreak(now: c.now)) weeks"]
-        let recent = LiftWin.headlines(c.training.wins).filter { $0.date >= c.now.addingTimeInterval(-7 * 86_400) }
+        let recent = c.training.wins.filter { $0.date >= c.now.addingTimeInterval(-7 * 86_400) }
         if !recent.isEmpty {
             lines.append("- Wins in the last 7 days: " + describe(recent))
         }
@@ -105,7 +106,7 @@ enum TrainingBriefing {
     }
 
     static func strengthWeekly(_ c: BriefingContext) -> [String] {
-        let wins = LiftWin.headlines(c.training.wins).filter { c.week.contains($0.date) }
+        let wins = c.training.wins.filter { c.week.contains($0.date) }
         guard !wins.isEmpty || !c.goals.strength.isEmpty else { return [] }
         var lines = ["STRENGTH"]
         if !wins.isEmpty {
@@ -126,7 +127,7 @@ enum TrainingBriefing {
         let lastWeek = DateInterval(start: c.now.addingTimeInterval(-7 * 86_400), end: c.now)
         return [
             "CONSISTENCY",
-            "- Trained \(calendar.activeDays(in: lastWeek)) of the last 7 days; weekly streak (\(TrainingCalendar.streakDays)+ days a week): \(calendar.weekStreak(minDays: TrainingCalendar.streakDays, now: c.now)) weeks",
+            "- Trained \(calendar.activeDays(in: lastWeek)) of the last 7 days; weekly streak (\(TrainingCalendar.streakDays)+ days a week): \(calendar.weekStreak(now: c.now)) weeks",
         ]
     }
 
@@ -136,7 +137,7 @@ enum TrainingBriefing {
         return [
             "CONSISTENCY",
             "- Training days: \(calendar.activeDays(in: c.week)) (week before: \(calendar.activeDays(in: c.previousWeek)))",
-            "- Weekly streak: \(calendar.weekStreak(minDays: TrainingCalendar.streakDays, now: c.week.end.addingTimeInterval(-1))) weeks; longest ever \(calendar.longestWeekStreak(minDays: TrainingCalendar.streakDays, now: c.now))",
+            "- Weekly streak: \(calendar.weekStreak(now: c.week.end.addingTimeInterval(-1))) weeks; longest ever \(calendar.longestWeekStreak(now: c.now))",
         ]
     }
 }

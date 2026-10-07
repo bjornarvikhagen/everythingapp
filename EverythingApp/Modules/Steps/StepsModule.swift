@@ -24,12 +24,12 @@ struct StepsCard: View {
         if health.status == .connected, let steps = health.steps {
             let progress = Double(steps.today) / Double(goals.goals.steps)
             StatTile(value: Fmt.number(steps.today)) {
-                Text("\(Int(progress * 100)) % of \(Fmt.number(goals.goals.steps / 1000))k")
+                Text("\(Int(progress * 100)) % of \((Double(goals.goals.steps) / 1000).formatted(.number.precision(.fractionLength(0...1))))k")
                     .foregroundStyle(progress >= 1 ? Theme.positive : Theme.textTertiary)
             }
         } else {
             StatTile(value: "–") {
-                Text(health.status == .unavailable ? "No Health" : "Connect").foregroundStyle(Theme.textTertiary)
+                Text(health.status.tileCaption).foregroundStyle(Theme.textTertiary)
             }
         }
     }
@@ -71,27 +71,13 @@ struct StepsDetail: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                         .foregroundStyle(.white.opacity(0.25))
                 }
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .day)) {
-                        AxisValueLabel(format: .dateTime.weekday(.abbreviated))
-                            .foregroundStyle(Theme.textTertiary)
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .leading) {
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
-                        AxisValueLabel().foregroundStyle(Theme.textTertiary)
-                    }
-                }
+                .weekdayXAxis()
+                .gridYAxis()
                 .frame(height: 200)
                 .card()
 
-                HStack {
-                    Text("7-day average").foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    Text(Fmt.number(steps.average)).monospacedDigit().foregroundStyle(Theme.textPrimary)
-                }
-                .card()
+                StatRow(label: "7-day average", value: Fmt.number(steps.average))
+                    .card()
             }
         } else {
             HealthConnectPanel(icon: "figure.walk", tint: Theme.Tint.steps)

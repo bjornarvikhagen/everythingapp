@@ -5,29 +5,25 @@ import Testing
 
 @Suite("Entry store (SwiftData)")
 struct EntryStoreTests {
-    private func store(at url: URL) throws -> EntryStore {
-        EntryStore(container: try ModelContainer(for: EntryRecord.self, configurations: ModelConfiguration(url: url)))
-    }
-
     @Test func addEditAndDeleteSurviveARestart() throws {
         let url = TestData.temporaryStoreURL()
         var entry = TestData.weighIn(80, at: TestData.evening(daysAgo: 1))
         let note = LogEntry(date: .now, payload: .note("ankle sore"))
 
-        let first = try store(at: url)
+        let first = try TestData.persistentStore(at: url)
         first.add([entry, note])
         entry.payload = .weight(kg: 79.5)
         first.update(entry)
         first.remove(note)
 
-        let reopened = try store(at: url)
+        let reopened = try TestData.persistentStore(at: url)
         #expect(reopened.entries.map(\.payload) == [.weight(kg: 79.5)])
     }
 
     @Test func reloadPicksUpWritesFromElsewhere() throws {
         let url = TestData.temporaryStoreURL()
-        let app = try store(at: url)
-        let siri = try store(at: url)  // e.g. the Log anything shortcut
+        let app = try TestData.persistentStore(at: url)
+        let siri = try TestData.persistentStore(at: url)  // e.g. the Log anything shortcut
         siri.add([LogEntry(date: .now, payload: .note("from Siri"))])
 
         #expect(app.entries.isEmpty)
@@ -161,13 +157,12 @@ struct SessionAppendTests {
 
     @Test func appendingPersists() throws {
         let url = TestData.temporaryStoreURL()
-        let container = { try ModelContainer(for: EntryRecord.self, configurations: ModelConfiguration(url: url)) }
         let start = TestData.evening(daysAgo: 1)
-        let first = EntryStore(container: try container())
+        let first = try TestData.persistentStore(at: url)
         first.add([workout("Rows", at: start)])
         first.log([workout("Dips", at: start.addingTimeInterval(600))])
 
-        let reopened = EntryStore(container: try container())
+        let reopened = try TestData.persistentStore(at: url)
         #expect(reopened.workouts.count == 1)
         #expect(reopened.workouts.first?.workout.exercises.count == 2)
     }

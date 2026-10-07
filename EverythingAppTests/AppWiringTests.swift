@@ -42,9 +42,9 @@ struct AppWiringTests {
     }
 
     @Test func weeklyBriefingCoversTheWeekUnderReview() {
-        let app = makeApp(entries: [TestData.loggedRun(at: RunHistory.week(offset: -1).start.addingTimeInterval(3600), km: 10, seconds: 3000)])
+        let app = makeApp(entries: [TestData.loggedRun(at: TrainingCalendar.week(offset: -1).start.addingTimeInterval(3600), km: 10, seconds: 3000)])
         var context = app.briefingContext()
-        context.week = RunHistory.week(offset: -1)
+        context.week = TrainingCalendar.week(offset: -1)
         let text = WeeklyBriefing(context: context).text
 
         #expect(text.hasPrefix("Week:"))

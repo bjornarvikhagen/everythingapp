@@ -34,25 +34,23 @@ enum EnergyBriefing {
 
     static func weekly(_ c: BriefingContext) -> [String] {
         let calendar = Calendar.current
-        let mealDays = Set(c.entries.compactMap { entry -> Date? in
-            guard case .meal = entry.payload, c.week.contains(entry.date) else { return nil }
-            return calendar.startOfDay(for: entry.date)
-        })
+        let meals = c.entries.compactMap { entry -> (day: Date, kcal: Int)? in
+            guard case .meal(let meal) = entry.payload, c.week.contains(entry.date) else { return nil }
+            return (calendar.startOfDay(for: entry.date), meal.kcal)
+        }
+        let mealDays = Set(meals.map(\.day))
         guard !mealDays.isEmpty else { return ["FOOD & ENERGY: no meals logged."] }
 
         var lines = ["FOOD & ENERGY (days with meals logged: \(mealDays.count); goal \(c.goals.kcal) kcal, \(c.goals.proteinG) g protein a day)"]
-        let stepsByDay = Dictionary((c.steps?.days ?? []).map { (calendar.startOfDay(for: $0.date), $0.count) }, uniquingKeysWith: +)
-        var eaten = 0.0, burned = 0.0, measured = 0
+        let stepsByDay = Dictionary((c.steps?.history ?? []).map { (calendar.startOfDay(for: $0.date), $0.count) }, uniquingKeysWith: +)
+        let eaten = Double(meals.reduce(0) { $0 + $1.kcal })
+        var burned = 0.0, measured = 0
         for day in mealDays {
             if let estimator = c.estimator {
                 let energy = estimator.day(day, entries: c.entries, steps: stepsByDay[day], measured: c.health.measuredEnergy(on: day))
                 burned += energy.burned
                 if energy.isMeasured { measured += 1 }
             }
-            eaten += Double(c.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }.compactMap { entry -> Int? in
-                guard case .meal(let meal) = entry.payload else { return nil }
-                return meal.kcal
-            }.reduce(0, +))
         }
         let days = Double(mealDays.count)
         lines.append("- Eaten: \(Int(eaten / days)) kcal a day on average")

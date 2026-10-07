@@ -68,12 +68,12 @@ struct Run: Identifiable {
     let source: Source
     /// Records this run set when it happened.
     var records: [RunRecord] = []
+    /// The log entry and cardio session behind this run, also when it was merged into a
+    /// watch run, so records can be traced back to what was logged.
+    var loggedEntry: LogEntry? = nil
+    var loggedSessionID: String? = nil
 
     var pace: Double? { duration.map { $0 / distanceKm } }
-
-    var loggedEntry: LogEntry? {
-        if case .logged(let entry) = source { entry } else { nil }
-    }
 }
 
 /// All runs, merged and analysed: records, weekly distance and race predictions.
@@ -109,6 +109,7 @@ struct RunHistory {
         }
 
         var logged: [Run] = []
+        var merged: Set<Int> = []
         for entry in entries {
             guard case .workout(let workout) = entry.payload else { continue }
             for session in workout.cardio where session.activity == .run {
@@ -117,17 +118,21 @@ struct RunHistory {
                     id: session.id.uuidString, date: entry.date, distanceKm: km, duration: session.duration,
                     avgHeartRate: session.avgHeartRate, maxHeartRate: session.maxHeartRate,
                     elevationGainM: session.elevationGainM, runType: session.runType,
-                    effort: session.effort, painLevel: session.painLevel, painArea: session.painArea, source: .logged(entry)
+                    effort: session.effort, painLevel: session.painLevel, painArea: session.painArea, source: .logged(entry),
+                    loggedEntry: entry, loggedSessionID: session.id.uuidString
                 )
                 // The same run logged by hand and recorded by a watch: keep the watch's
-                // numbers, but carry over the type and feel the user gave it.
-                if let index = health.firstIndex(where: { Self.isSameRun($0, run) }) {
+                // numbers, but carry over the type and feel the user gave it. Each watch run
+                // takes at most one logged run.
+                if let index = health.indices.first(where: { !merged.contains($0) && Self.isSameRun(health[$0], run) }) {
+                    merged.insert(index)
                     let watch = health[index]
                     health[index] = Run(
                         id: watch.id, date: watch.date, distanceKm: watch.distanceKm, duration: watch.duration,
                         avgHeartRate: watch.avgHeartRate ?? run.avgHeartRate, maxHeartRate: watch.maxHeartRate ?? run.maxHeartRate,
                         elevationGainM: watch.elevationGainM ?? run.elevationGainM, runType: run.runType,
-                        effort: run.effort, painLevel: run.painLevel, painArea: run.painArea, source: watch.source
+                        effort: run.effort, painLevel: run.painLevel, painArea: run.painArea, source: watch.source,
+                        loggedEntry: entry, loggedSessionID: run.loggedSessionID
                     )
                 } else {
                     logged.append(run)
@@ -136,6 +141,7 @@ struct RunHistory {
         }
 
         runs = Self.markRecords((health + logged).sorted { $0.date < $1.date }).reversed()
+        records = Self.records(runs)
     }
 
     private static func isSameRun(_ a: Run, _ b: Run) -> Bool {
@@ -174,7 +180,10 @@ struct RunHistory {
 
     // MARK: Records
 
-    var records: [Record] {
+    /// Current best per record, worked out once (views read it every render).
+    let records: [Record]
+
+    private static func records(_ runs: [Run]) -> [Record] {
         var result: [Record] = RaceDistance.allCases.compactMap { race in
             runs.filter { Self.qualifies($0, for: race.km) }
                 .min { $0.pace! < $1.pace! }
@@ -213,17 +222,10 @@ struct RunHistory {
         runs.filter { interval.contains($0.date) }
     }
 
-    static func week(offset: Int, from date: Date = .now) -> DateInterval {
-        let calendar = Calendar.current
-        let current = calendar.dateInterval(of: .weekOfYear, for: date)!
-        let start = calendar.date(byAdding: .weekOfYear, value: offset, to: current.start)!
-        return DateInterval(start: start, end: calendar.date(byAdding: .weekOfYear, value: 1, to: start)!)
-    }
-
     /// Distance per week, oldest first, ending with the current week.
     func weeklyDistance(weeks: Int) -> [(weekStart: Date, km: Double)] {
         (0..<weeks).reversed().map { offset in
-            let week = Self.week(offset: -offset)
+            let week = TrainingCalendar.week(offset: -offset)
             return (week.start, distance(in: week))
         }
     }

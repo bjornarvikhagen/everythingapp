@@ -30,8 +30,7 @@ final class DashboardLayout {
         self.registry = registry
         self.defaults = defaults
 
-        let stored = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode(Stored.self, from: $0) }
+        let stored = defaults.decoded(Stored.self, forKey: Self.storageKey)
         let knownIDs = Set(registry.map(\.id))
         let storedOrder = (stored?.order ?? []).filter(knownIDs.contains)
 
@@ -108,8 +107,6 @@ final class DashboardLayout {
 
     private func persist() {
         let stored = Stored(order: order, hidden: hidden.sorted(), sections: sectionOverrides, sectionOrder: sectionOrder)
-        if let data = try? JSONEncoder().encode(stored) {
-            defaults.set(data, forKey: Self.storageKey)
-        }
+        defaults.setEncoded(stored, forKey: Self.storageKey)
     }
 }

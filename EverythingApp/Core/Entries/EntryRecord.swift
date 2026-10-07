@@ -16,24 +16,28 @@ final class EntryRecord {
     var kind: String = ""
     var payload: Data = Data()
 
+    // Made once: every record is decoded at launch and on each iCloud change.
+    private static let encoder = JSONEncoder()
+    private static let decoder = JSONDecoder()
+
     init(_ entry: LogEntry) throws {
         id = entry.id
         date = entry.date
         rawText = entry.rawText
         kind = entry.payload.kind.rawValue
-        payload = try JSONEncoder().encode(entry.payload)
+        payload = try Self.encoder.encode(entry.payload)
     }
 
     func update(from entry: LogEntry) throws {
         date = entry.date
         rawText = entry.rawText
         kind = entry.payload.kind.rawValue
-        payload = try JSONEncoder().encode(entry.payload)
+        payload = try Self.encoder.encode(entry.payload)
     }
 
     /// Nil if the payload no longer decodes (e.g. after an incompatible model change).
     var entry: LogEntry? {
-        guard let decoded = try? JSONDecoder().decode(EntryPayload.self, from: payload) else { return nil }
+        guard let decoded = try? Self.decoder.decode(EntryPayload.self, from: payload) else { return nil }
         return LogEntry(id: id, date: date, rawText: rawText, payload: decoded)
     }
 }

@@ -14,15 +14,6 @@ enum WeeklyReviewModule {
     )
 }
 
-/// Writes this week's review the first time it's needed.
-private struct ReviewRefresher: ViewModifier {
-    @Environment(AppModel.self) private var appModel
-
-    func body(content: Content) -> some View {
-        content.task { await appModel.refreshWeeklyReview() }
-    }
-}
-
 private func weekLabel(_ review: WeeklyReviewStore.Review) -> String {
     let start = review.weekStart.formatted(.dateTime.day().month(.abbreviated))
     let end = review.weekEnd.addingTimeInterval(-1).formatted(.dateTime.day().month(.abbreviated))
@@ -31,6 +22,7 @@ private func weekLabel(_ review: WeeklyReviewStore.Review) -> String {
 
 struct WeeklyReviewCard: View {
     @Environment(WeeklyReviewStore.self) private var reviews
+    @Environment(AppModel.self) private var appModel
 
     var body: some View {
         Group {
@@ -53,7 +45,8 @@ struct WeeklyReviewCard: View {
                     : reviews.isEnabled ? "Your first review arrives soon." : "Needs an OpenAI key (see Settings).")
             }
         }
-        .modifier(ReviewRefresher())
+        // Writes this week's review the first time it's needed.
+        .task { await appModel.refreshWeeklyReview() }
     }
 }
 

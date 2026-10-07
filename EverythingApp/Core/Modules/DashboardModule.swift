@@ -65,8 +65,8 @@ struct DashboardModule: Identifiable {
     /// What Luna learns about this module (daily greeting and weekly review).
     let briefing: ModuleBriefing
 
-    private let makeCard: () -> AnyView
-    private let makeDetail: () -> AnyView
+    let card: () -> AnyView
+    let detail: () -> AnyView
 
     init<Card: View, Detail: View>(
         id: String,
@@ -90,10 +90,7 @@ struct DashboardModule: Identifiable {
         self.section = section
         self.enabledByDefault = enabledByDefault
         self.briefing = briefing
-        self.makeCard = { AnyView(card()) }
-        self.makeDetail = { AnyView(detail()) }
+        self.card = { AnyView(card()) }
+        self.detail = { AnyView(detail()) }
     }
-
-    func card() -> AnyView { makeCard() }
-    func detail() -> AnyView { makeDetail() }
 }

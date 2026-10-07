@@ -124,7 +124,8 @@ nonisolated struct EnergyEstimator {
     func day(_ date: Date, entries: [LogEntry], steps: Int?, measured: MeasuredEnergy? = nil, now: Date = .now) -> DayEnergy {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: date)
-        let sameDay = entries.filter { calendar.isDate($0.date, inSameDayAs: date) }
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        let sameDay = entries.filter { $0.date >= start && $0.date < end }
 
         var workouts: [Workout] = []
         var eaten = 0

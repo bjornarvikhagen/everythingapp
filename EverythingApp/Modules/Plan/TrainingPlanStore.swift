@@ -19,14 +19,13 @@ final class TrainingPlanStore {
     init(client: OpenAIClient? = .fromBundle(), defaults: UserDefaults = .standard) {
         self.client = client
         self.defaults = defaults
-        plan = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode(TrainingPlan.self, from: $0) }
+        plan = defaults.decoded(TrainingPlan.self, forKey: Self.storageKey)
     }
 
     /// Fixed plan, no network. For previews.
     init(preview plan: TrainingPlan?) {
         client = nil
-        defaults = UserDefaults(suiteName: "previews") ?? .standard
+        defaults = .previews
         self.plan = plan
     }
 
@@ -78,9 +77,7 @@ final class TrainingPlanStore {
 
     private func save(_ new: TrainingPlan) {
         plan = new
-        if let data = try? JSONEncoder().encode(new) {
-            defaults.set(data, forKey: Self.storageKey)
-        }
+        defaults.setEncoded(new, forKey: Self.storageKey)
     }
 
     private func ask(_ prompt: String) async -> PlanPrompt.Reply? {

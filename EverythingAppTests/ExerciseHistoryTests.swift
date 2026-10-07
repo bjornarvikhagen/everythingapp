@@ -16,7 +16,7 @@ struct ExerciseHistoryTests {
         ])
         let rows = try #require(histories.first)
         #expect(histories.count == 1)
-        #expect(rows.sessions.map(\.isRecord) == [true, true, false])
+        #expect(rows.sessions.map(\.isRecord) == [false, true, false])  // the first is the baseline
         #expect(rows.best?.weightKg == 40)
     }
 

@@ -17,21 +17,18 @@ final class ProfileStore {
 
     var profile: Profile {
         didSet {
-            if let data = try? JSONEncoder().encode(profile) {
-                defaults.set(data, forKey: Self.storageKey)
-            }
+            defaults.setEncoded(profile, forKey: Self.storageKey)
         }
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        profile = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode(Profile.self, from: $0) } ?? Profile()
+        profile = defaults.decoded(Profile.self, forKey: Self.storageKey) ?? Profile()
     }
 
     /// Fixed profile, not persisted. For previews.
     init(preview profile: Profile) {
-        defaults = UserDefaults(suiteName: "previews") ?? .standard
+        defaults = .previews
         self.profile = profile
     }
 

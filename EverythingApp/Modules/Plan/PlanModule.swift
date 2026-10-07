@@ -57,7 +57,7 @@ struct PlanCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     if let next = plan.nextSession(runs: training.runs.runs) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(nextLabel(next, status: statuses[next.id]))
+                            Text(nextLabel(next))
                                 .font(.caption)
                                 .foregroundStyle(Theme.textTertiary)
                             Text(next.title)
@@ -89,7 +89,7 @@ struct PlanCard: View {
     }
 
     /// "Today", "Next" (its day has passed but the week hasn't), or the day.
-    private func nextLabel(_ session: TrainingPlan.Session, status: TrainingPlan.Status?) -> String {
+    private func nextLabel(_ session: TrainingPlan.Session) -> String {
         if Calendar.current.isDateInToday(session.date) { return "Today" }
         return session.date < Calendar.current.startOfDay(for: .now) ? "Next · any day this week" : Fmt.day(session.date)
     }

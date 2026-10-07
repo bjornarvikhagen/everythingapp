@@ -41,7 +41,7 @@ struct WeightCard: View {
 extension WeightCard {
     /// The real gap to the weigh-in compared against: "· 1d", "· 7d", "· 248d". Sparse
     /// weigh-ins mean it isn't always a week.
-    static func span(_ reference: Date, to latest: Date) -> String {
+    fileprivate static func span(_ reference: Date, to latest: Date) -> String {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: reference), to: Calendar.current.startOfDay(for: latest)).day ?? 0
         return "· \(max(days, 1))d"
     }
@@ -71,29 +71,22 @@ struct WeightDetail: View {
                             .foregroundStyle(Theme.textTertiary)
                     }
                 }
-                .chartYAxis {
-                    AxisMarks(position: .leading) {
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
-                        AxisValueLabel().foregroundStyle(Theme.textTertiary)
-                    }
-                }
+                .gridYAxis()
                 .frame(height: 220)
                 .card()
             }
 
-            SectionLabel(title: "History")
-            VStack(spacing: 0) {
-                ForEach(weights.prefix(20), id: \.entry.id) { point in
-                    HStack {
-                        Text(Fmt.day(point.entry.date)).foregroundStyle(Theme.textSecondary)
-                        Spacer()
-                        Text(Fmt.kg(point.kg)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+            if !weights.isEmpty {
+                SectionLabel(title: "History")
+                VStack(spacing: 0) {
+                    ForEach(weights.prefix(20), id: \.entry.id) { point in
+                        StatRow(label: Fmt.day(point.entry.date), value: Fmt.kg(point.kg))
+                            .padding(.vertical, 10)
+                            .editable(point.entry)
                     }
-                    .padding(.vertical, 10)
-                    .editable(point.entry)
                 }
+                .card()
             }
-            .card()
         }
     }
 }

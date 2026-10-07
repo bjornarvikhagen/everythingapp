@@ -12,11 +12,11 @@ struct ExerciseHistory: Identifiable {
         let weightKg: Double?
         let volumeKg: Double
         /// Set when this session beat every earlier one (top weight, or reps for bodyweight).
+        /// The first session is the baseline, not a record.
         var isRecord = false
 
         var id: Date { date }
-        /// Epley: weight × (1 + reps / 30).
-        var estimatedMax: Double? { weightKg.map { $0 * (1 + Double(reps) / 30) } }
+        var estimatedMax: Double? { weightKg.map { StrengthCoach.estimatedMax($0, reps: reps) } }
         /// What progress is measured on: weight, or reps for bodyweight moves.
         var score: Double { weightKg ?? Double(reps) }
     }
@@ -71,9 +71,9 @@ extension ExerciseHistory {
 
         return byKey.map { key, value in
             var best = -Double.infinity
-            let sessions = value.sessions.map { session -> ExerciseHistory.Session in
+            let sessions = value.sessions.enumerated().map { index, session -> ExerciseHistory.Session in
                 var session = session
-                session.isRecord = session.score > best
+                session.isRecord = index > 0 && session.score > best
                 best = max(best, session.score)
                 return session
             }

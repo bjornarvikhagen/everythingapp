@@ -21,16 +21,13 @@ final class GoalsStore {
 
     var goals: Goals {
         didSet {
-            if let data = try? JSONEncoder().encode(goals) {
-                defaults.set(data, forKey: Self.storageKey)
-            }
+            defaults.setEncoded(goals, forKey: Self.storageKey)
         }
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        goals = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode(Goals.self, from: $0) } ?? Goals()
+        goals = defaults.decoded(Goals.self, forKey: Self.storageKey) ?? Goals()
     }
 
     func setStrengthGoal(_ goal: StrengthGoal) {
@@ -44,7 +41,7 @@ final class GoalsStore {
 
     /// Fixed goals, not persisted. For previews.
     init(preview goals: Goals) {
-        defaults = UserDefaults(suiteName: "previews") ?? .standard
+        defaults = .previews
         self.goals = goals
     }
 }

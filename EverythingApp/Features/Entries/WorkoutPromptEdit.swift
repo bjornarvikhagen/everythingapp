@@ -12,6 +12,7 @@ struct WorkoutPromptSection: View {
     @State private var instruction = ""
     @State private var phase: Phase = .idle
     @FocusState private var focused: Bool
+    @State private var didFocus = false
 
     private enum Phase {
         case idle
@@ -36,7 +37,13 @@ struct WorkoutPromptSection: View {
             }
         }
         .listRowBackground(Theme.surface)
-        .onAppear { if focusOnAppear { focused = true } }
+        // Form rows re-run onAppear when scrolled back into view; only focus the first time.
+        .onAppear {
+            if focusOnAppear && !didFocus {
+                didFocus = true
+                focused = true
+            }
+        }
     }
 
     private var prompt: some View {
@@ -94,7 +101,7 @@ struct WorkoutPromptSection: View {
                 Label("Accept", systemImage: "checkmark")
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(changes.lines.isEmpty)
+            .disabled(changes.lines.isEmpty || (revised.exercises.isEmpty && revised.cardio.isEmpty))
         }
         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
     }
@@ -106,7 +113,6 @@ struct WorkoutPromptSection: View {
     private func revise() {
         let instruction = trimmed
         guard !instruction.isEmpty else { return }
-        if case .working = phase { return }
         focused = false
         phase = .working
         Task {
@@ -144,13 +150,13 @@ struct WorkoutChanges {
     private static func lines(_ workout: Workout) -> [String] {
         var lines = workout.title.map { ["Title: \($0)"] } ?? []
         lines += workout.exercises.map {
-            "\($0.name) \($0.sets) × \($0.reps) · \($0.weightKg.map(Fmt.kg) ?? "BW")"
+            "\($0.name) \($0.sets) × \($0.reps) · \($0.loadText)"
         }
         lines += workout.cardio.map { session in
             var parts = [session.activity.label]
             if let km = session.distanceKm { parts.append(Fmt.km(km)) }
             if let duration = session.duration { parts.append(Fmt.duration(duration)) }
-            let details = WorkoutSummaryView.details(session)
+            let details = session.detailText
             if !details.isEmpty { parts.append(details) }
             return parts.joined(separator: " · ")
         }

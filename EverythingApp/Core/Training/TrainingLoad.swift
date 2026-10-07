@@ -158,15 +158,3 @@ struct TrainingLoad {
         return nil
     }
 }
-
-extension Fmt {
-    /// "RPE 7 · left ankle pain 3/10", or nil when nothing was logged.
-    static func feel(effort: Int?, painLevel: Int?, painArea: String?) -> String? {
-        var parts: [String] = []
-        if let effort { parts.append("RPE \(effort)") }
-        if let pain = painLevel {
-            parts.append(pain == 0 ? "no pain" : "\(painArea.map { "\($0) pain" } ?? "pain") \(pain)/10")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-}

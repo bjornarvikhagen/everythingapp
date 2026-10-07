@@ -35,13 +35,12 @@ final class MarketStore {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        quotes = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode([MarketQuote].self, from: $0) } ?? []
+        quotes = defaults.decoded([MarketQuote].self, forKey: Self.storageKey) ?? []
     }
 
     /// Fixed quotes, no network. For previews.
     init(preview quotes: [MarketQuote]) {
-        defaults = UserDefaults(suiteName: "previews") ?? .standard
+        defaults = .previews
         self.quotes = quotes
     }
 
@@ -69,9 +68,7 @@ final class MarketStore {
         // Cached and fetched quotes share symbols; the fetched (later) one wins.
         let bySymbol = Dictionary((quotes + fetched).map { ($0.symbol, $0) }, uniquingKeysWith: { _, fresh in fresh })
         quotes = Self.watchlist.compactMap { bySymbol[$0.symbol] }
-        if let data = try? JSONEncoder().encode(quotes) {
-            defaults.set(data, forKey: Self.storageKey)
-        }
+        defaults.setEncoded(quotes, forKey: Self.storageKey)
     }
 }
 

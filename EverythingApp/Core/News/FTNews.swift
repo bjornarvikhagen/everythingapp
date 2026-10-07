@@ -12,19 +12,19 @@ nonisolated struct NewsStory: Codable, Hashable, Identifiable {
 /// Top stories from the Financial Times' public RSS feeds: the home page (editor-ranked)
 /// and markets.
 nonisolated enum FTNews {
-    static let homeFeed = URL(string: "https://www.ft.com/rss/home")!
-    static let marketsFeed = URL(string: "https://www.ft.com/markets?format=rss")!
+    private static let homeFeed = URL(string: "https://www.ft.com/rss/home")!
+    private static let marketsFeed = URL(string: "https://www.ft.com/markets?format=rss")!
 
-    static func headlines(session: URLSession = .shared) async throws -> (top: [NewsStory], markets: [NewsStory]) {
-        async let top = stories(from: homeFeed, session: session)
-        async let markets = stories(from: marketsFeed, session: session)
+    static func headlines() async throws -> (top: [NewsStory], markets: [NewsStory]) {
+        async let top = stories(from: homeFeed)
+        async let markets = stories(from: marketsFeed)
         return try await (top, markets)
     }
 
-    static func stories(from feed: URL, session: URLSession = .shared) async throws -> [NewsStory] {
+    private static func stories(from feed: URL) async throws -> [NewsStory] {
         var request = URLRequest(url: feed)
         request.timeoutInterval = 15
-        let (data, _) = try await session.data(for: request)
+        let (data, _) = try await URLSession.shared.data(for: request)
         return RSSParser.parse(data)
     }
 }

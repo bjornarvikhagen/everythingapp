@@ -118,7 +118,8 @@ private struct BalanceText: View {
     }
 }
 
-/// Stacked bar: resting, steps and training, with a legend.
+/// Stacked bar with a legend: resting and active (Apple Watch), or resting, steps and
+/// training (estimate).
 private struct EnergyBar: View {
     let day: EnergyEstimator.DayEnergy
 
@@ -209,9 +210,7 @@ struct EnergyDetail: View {
                     }
                 }
                 .card()
-            }
 
-            if let estimator = profile.estimator(using: store) {
                 Text("""
                 Days with Apple Watch data use its measured resting and active energy. Other days are \
                 estimates: resting \(Fmt.number(Int(estimator.bmr))) kcal/day (Mifflin–St Jeor, \(Fmt.kg(estimator.weightKg))), \
@@ -226,11 +225,13 @@ struct EnergyDetail: View {
 
     private func lastSevenDays(_ estimator: EnergyEstimator) -> [EnergyEstimator.DayEnergy] {
         let calendar = Calendar.current
-        return (0..<7).reversed().compactMap { offset in
+        let days = (0..<7).reversed().compactMap { offset in
             calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: .now))
         }
-        .map { day in
-            estimator.day(day, entries: store.entries, steps: health.steps(on: day), measured: health.measuredEnergy(on: day))
+        // Entries are newest first: only the last week's are needed, not the whole log.
+        let recent = Array(store.entries.prefix { $0.date >= days[0] })
+        return days.map { day in
+            estimator.day(day, entries: recent, steps: health.steps(on: day), measured: health.measuredEnergy(on: day))
         }
     }
 }

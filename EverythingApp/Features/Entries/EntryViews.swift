@@ -48,10 +48,6 @@ private struct EditableEntry: ViewModifier {
         var id: String { rawValue }
     }
 
-    private var isWorkout: Bool {
-        if case .workout = entry.payload { true } else { false }
-    }
-
     func body(content: Content) -> some View {
         content
             .contentShape(.rect)
@@ -62,7 +58,7 @@ private struct EditableEntry: ViewModifier {
                 } label: {
                     Label("Edit", systemImage: "pencil")
                 }
-                if isWorkout {
+                if entry.payload.kind == .workout {
                     Button {
                         sheet = .prompt
                     } label: {
@@ -131,7 +127,7 @@ struct WorkoutSummaryView: View {
                     Spacer(minLength: 8)
                     Text("\(exercise.sets) × \(exercise.reps)")
                         .foregroundStyle(Theme.textSecondary)
-                    Text(exercise.weightKg.map(Fmt.kg) ?? "BW")
+                    Text(exercise.loadText)
                         .foregroundStyle(Theme.textPrimary)
                         .frame(minWidth: 56, alignment: .trailing)
                 }
@@ -158,7 +154,7 @@ struct WorkoutSummaryView: View {
                 }
                 .font(.subheadline)
                 .monospacedDigit()
-                let details = Self.details(session)
+                let details = session.detailText
                 if !details.isEmpty {
                     Text(details)
                         .font(.caption)
@@ -184,18 +180,6 @@ struct WorkoutSummaryView: View {
         if workout.totalVolumeKg > 0 {
             parts.append("Volume \(Fmt.kg(workout.totalVolumeKg))")
         }
-        return parts.joined(separator: " · ")
-    }
-
-    /// "Tempo · 4:48 /km · avg 158 bpm · ↑ 85 m · RPE 6"
-    static func details(_ session: CardioEntry) -> String {
-        var parts: [String] = []
-        if let type = session.runType { parts.append(type.label) }
-        if let pace = session.paceSecondsPerKm { parts.append(Fmt.pace(pace)) }
-        if let hr = session.avgHeartRate { parts.append("avg \(hr) bpm") }
-        if let max = session.maxHeartRate { parts.append("max \(max)") }
-        if let up = session.elevationGainM { parts.append("↑ \(Int(up)) m") }
-        if let feel = Fmt.feel(effort: session.effort, painLevel: session.painLevel, painArea: session.painArea) { parts.append(feel) }
         return parts.joined(separator: " · ")
     }
 }
@@ -230,11 +214,11 @@ struct MealSummaryView: View {
     }
 }
 
-/// Card shown in the capture review step for each structured result. Pass `date` to
-/// show an editable "When" row.
+/// Card shown in the capture review step for each structured result, with an editable
+/// "When" row.
 struct EntryPreviewCard: View {
     let payload: EntryPayload
-    var date: Binding<Date>?
+    @Binding var date: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -264,16 +248,14 @@ struct EntryPreviewCard: View {
                     .foregroundStyle(Theme.textSecondary)
             }
 
-            if let date {
-                Divider().overlay(Theme.hairline)
-                HStack {
-                    Label("When", systemImage: "calendar")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    DatePicker("When", selection: date, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
-                        .labelsHidden()
-                }
+            Divider().overlay(Theme.hairline)
+            HStack {
+                Label("When", systemImage: "calendar")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer()
+                DatePicker("When", selection: $date, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
+                    .labelsHidden()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

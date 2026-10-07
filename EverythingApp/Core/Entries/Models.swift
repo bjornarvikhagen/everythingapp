@@ -11,6 +11,8 @@ nonisolated struct ExerciseEntry: Identifiable, Hashable, Codable {
     var weightKg: Double?
 
     var volumeKg: Double { Double(sets * reps) * (weightKg ?? 0) }
+    /// "34 kg", or "BW" for bodyweight.
+    var loadText: String { weightKg.map(Fmt.kg) ?? "BW" }
 }
 
 nonisolated enum Activity: String, Codable, CaseIterable, Identifiable {
@@ -60,6 +62,18 @@ nonisolated struct CardioEntry: Identifiable, Hashable, Codable {
     var paceSecondsPerKm: Double? {
         guard let distanceKm, let duration, distanceKm > 0 else { return nil }
         return duration / distanceKm
+    }
+
+    /// "Tempo · 4:48 /km · avg 158 bpm · ↑ 85 m · RPE 6"
+    var detailText: String {
+        var parts: [String] = []
+        if let runType { parts.append(runType.label) }
+        if let pace = paceSecondsPerKm { parts.append(Fmt.pace(pace)) }
+        if let avgHeartRate { parts.append("avg \(avgHeartRate) bpm") }
+        if let maxHeartRate { parts.append("max \(maxHeartRate)") }
+        if let elevationGainM { parts.append("↑ \(Int(elevationGainM)) m") }
+        if let feel = Fmt.feel(effort: effort, painLevel: painLevel, painArea: painArea) { parts.append(feel) }
+        return parts.joined(separator: " · ")
     }
 }
 

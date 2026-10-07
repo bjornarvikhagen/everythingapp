@@ -16,9 +16,7 @@ nonisolated struct StrengthGoal: Codable, Identifiable, Hashable {
     var baseline: Double
 
     /// "85 kg × 5", "15 reps"
-    var target: String {
-        targetKg.map { "\(Fmt.kg($0)) × \(targetReps)" } ?? "\(targetReps) reps"
-    }
+    var target: String { Fmt.lift(targetKg, reps: targetReps) }
 
     /// What progress is measured on: est. 1RM of the target, or its reps.
     var targetScore: Double {
@@ -30,6 +28,7 @@ nonisolated struct StrengthGoal: Codable, Identifiable, Hashable {
 /// session, which goals are realistic, and how goals are going. Rules, not an LLM, so it
 /// works offline and the numbers are predictable.
 enum StrengthCoach {
+    /// Epley: weight × (1 + reps / 30).
     nonisolated static func estimatedMax(_ kg: Double, reps: Int) -> Double {
         kg * (1 + Double(reps) / 30)
     }
@@ -142,9 +141,7 @@ enum StrengthCoach {
         let reason: String
 
         var id: String { exerciseKey }
-        var target: String {
-            targetKg.map { "\(Fmt.kg($0)) × \(targetReps)" } ?? "\(targetReps) reps"
-        }
+        var target: String { Fmt.lift(targetKg, reps: targetReps) }
     }
 
     /// Weekly change in est. 1RM over the last 12 weeks (least squares), if there's enough
@@ -165,8 +162,8 @@ enum StrengthCoach {
     }
 
     /// A realistic goal `weeks` out: the lifter's own est. 1RM trend, kept between 0.5 %
-    /// and 2 % a week (1 % without enough history for a trend), at the reps they usually do. Snaps to the next plate milestone on
-    /// barbell lifts when it's within reach.
+    /// and 2 % a week (1 % without enough history for a trend), at the last session's reps
+    /// (12 at most). Snaps to the next plate milestone on barbell lifts when within reach.
     static func suggestGoal(for history: ExerciseHistory, weeks: Int = 8, now: Date = .now) -> Suggestion? {
         guard let last = history.latest else { return nil }
         let deadline = Calendar.current.date(byAdding: .weekOfYear, value: weeks, to: now) ?? now
@@ -188,7 +185,7 @@ enum StrengthCoach {
 
         var note = ""
         if LiftWin.usesPlates(history.key) {
-            let nextPlate = 20 + 40 * Double(LiftWin.plates(bestAtReps) + 1)
+            let nextPlate = LiftWin.weight(plates: LiftWin.plates(bestAtReps) + 1)
             if nextPlate > kg, estimatedMax(nextPlate, reps: reps) <= goalMax * 1.03 {
                 kg = nextPlate
                 note = " That's \(LiftWin.plates(nextPlate)) plates."
@@ -262,7 +259,7 @@ enum StrengthCoach {
         }
 
         let top = sessions.max { ($0.weightKg ?? 0, $0.reps) < ($1.weightKg ?? 0, $1.reps) }
-        let best = top.map { session in session.weightKg.map { "\(Fmt.kg($0)) × \(session.reps)" } ?? "\(session.reps) reps" }
+        let best = top.map { Fmt.lift($0.weightKg, reps: $0.reps) }
         return Progress(fraction: fraction, achievedAt: achieved?.date, onTrack: onTrack, best: best)
     }
 }

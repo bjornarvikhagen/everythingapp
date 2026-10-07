@@ -41,9 +41,11 @@ struct ExerciseProgressView: View {
 
     @State private var metric: Metric = .weight
 
+    private var history: ExerciseHistory? { training.exercise(key) }
+
     var body: some View {
         ScrollView {
-            if let history = training.exercises.first(where: { $0.key == key }) {
+            if let history {
                 content(history)
                     .padding(.horizontal, Theme.gutter)
                     .padding(.top, 8)
@@ -52,7 +54,7 @@ struct ExerciseProgressView: View {
         }
         .scrollIndicators(.hidden)
         .background(AppBackground())
-        .navigationTitle(training.exercises.first { $0.key == key }?.name ?? "Exercise")
+        .navigationTitle(history?.name ?? "Exercise")
         .navigationBarTitleDisplayMode(.large)
         .toolbarBackground(Theme.background, for: .navigationBar)
     }
@@ -64,7 +66,7 @@ struct ExerciseProgressView: View {
         return VStack(alignment: .leading, spacing: 20) {
             if let best = history.best {
                 VStack(alignment: .leading, spacing: 4) {
-                    BigValue(text: best.weightKg.map { "\(Fmt.kg($0)) × \(best.reps)" } ?? "\(best.reps) reps", size: 36)
+                    BigValue(text: Fmt.lift(best.weightKg, reps: best.reps), size: 36)
                     Text("Personal best · \(Fmt.day(best.date))\(best.estimatedMax.map { " · est. 1RM \(Fmt.kg($0.rounded()))" } ?? "")")
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
@@ -93,12 +95,7 @@ struct ExerciseProgressView: View {
                     .chartXAxis {
                         AxisMarks { AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(Theme.textTertiary) }
                     }
-                    .chartYAxis {
-                        AxisMarks(position: .leading) {
-                            AxisGridLine().foregroundStyle(.white.opacity(0.06))
-                            AxisValueLabel().foregroundStyle(Theme.textTertiary)
-                        }
-                    }
+                    .gridYAxis()
                     .frame(height: 200)
                 }
                 .card()

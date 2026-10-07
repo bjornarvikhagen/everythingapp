@@ -14,6 +14,15 @@ struct TrainingCalendarTests {
         return TrainingCalendar.calendar.date(byAdding: .day, value: weekday, to: start)!.addingTimeInterval(18 * 3600)
     }
 
+    @Test func aMondaySessionOnlyCountsForItsOwnWeek() {
+        // A week's interval ends at the next Monday 00:00, the same key as that Monday.
+        var lift = TestData.lift("Squat", sets: 3, reps: 5, kg: 100, daysAgo: 0)
+        lift.date = day(week: 0, weekday: 0)
+        let calendar = calendar([lift])
+        #expect(calendar.liftingWeekStreak(now: day(week: 0, weekday: 2)) == 1)
+        #expect(calendar.activeDays(in: TrainingCalendar.week(offset: -1, from: day(week: 0, weekday: 2))) == 0)
+    }
+
     @Test func runsAndLiftsOnTheSameDayShareOneDay() {
         let date = TestData.evening(daysAgo: 1)
         var lift = TestData.lift("Rows", sets: 3, reps: 10, kg: 30, daysAgo: 1)
@@ -44,15 +53,5 @@ struct TrainingCalendarTests {
             TestData.loggedRun(at: day(week: -1, weekday: 3), km: 5, seconds: 1800),
         ]
         #expect(calendar(entries).weekStreak(minDays: 2, now: day(week: 0, weekday: 0)) == 0)
-    }
-
-    @Test func weekdayCountsStartOnMonday() {
-        let entries = [
-            TestData.loggedRun(at: day(week: -1, weekday: 0), km: 5, seconds: 1800),
-            TestData.loggedRun(at: day(week: -2, weekday: 0), km: 5, seconds: 1800),
-            TestData.loggedRun(at: day(week: -1, weekday: 6), km: 5, seconds: 1800),
-        ]
-        let counts = calendar(entries).weekdayCounts(weeks: 12, now: day(week: 0, weekday: 2))
-        #expect(counts == [2, 0, 0, 0, 0, 0, 1])
     }
 }

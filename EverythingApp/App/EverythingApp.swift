@@ -21,7 +21,7 @@ struct EverythingApp: App {
     private func root(_ app: AppModel) -> some View {
         RootView()
             .appEnvironment(app)
-            .environment(\.structuringService, OpenAIStructuringService.fromBundle() ?? MockStructuringService())
+            .environment(\.structuringService, StructuringServices.configured())
             .preferredColorScheme(.dark)
             .tint(Theme.glow)
     }

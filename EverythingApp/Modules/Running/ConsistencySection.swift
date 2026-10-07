@@ -1,14 +1,14 @@
 import SwiftUI
 
 extension TrainingCalendar.Day {
-    static let gym = Theme.Tint.weight.opacity(0.8)
+    static let gymColor = Theme.Tint.weight.opacity(0.8)
     static let otherCardioColor = Theme.Tint.steps.opacity(0.6)
 
     /// Runs in the running colour, brighter the longer; gym and other cardio days in
     /// colours of their own.
     var color: Color {
         if runKm > 0 { return Theme.Tint.running.opacity(0.35 + min(runKm / 12, 1) * 0.65) }
-        if strength { return Self.gym }
+        if strength { return Self.gymColor }
         if otherCardio { return Self.otherCardioColor }
         return Color.white.opacity(0.05)
     }
@@ -69,8 +69,8 @@ struct ConsistencySection: View {
     var body: some View {
         let calendar = training.calendar
         let last30 = DateInterval(start: Date.now.addingTimeInterval(-30 * 86_400), end: .now)
-        let streak = calendar.weekStreak(minDays: TrainingCalendar.streakDays)
-        let longest = calendar.longestWeekStreak(minDays: TrainingCalendar.streakDays)
+        let streak = calendar.weekStreak()
+        let longest = calendar.longestWeekStreak()
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -87,7 +87,7 @@ struct ConsistencySection: View {
             Heatmap(calendar: calendar, weeks: 26)
             HStack(spacing: 14) {
                 legend(Theme.Tint.running, "Run")
-                legend(TrainingCalendar.Day.gym, "Gym")
+                legend(TrainingCalendar.Day.gymColor, "Gym")
                 legend(TrainingCalendar.Day.otherCardioColor, "Other")
                 Spacer(minLength: 0)
                 if longest > 0 { Text("Longest \(longest) wk") }

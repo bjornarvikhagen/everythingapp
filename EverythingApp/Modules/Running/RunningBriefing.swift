@@ -12,7 +12,7 @@ enum RunningBriefing {
         if !last.records.isEmpty { line += " — new record: \(last.records.map(\.label).joined(separator: ", "))" }
         var lines = [
             "RUNNING",
-            "- This week: \(Fmt.km(history.distance(in: RunHistory.week(offset: 0)))); last week: \(Fmt.km(history.distance(in: RunHistory.week(offset: -1))))",
+            "- This week: \(Fmt.km(history.distance(in: TrainingCalendar.week(offset: 0)))); last week: \(Fmt.km(history.distance(in: TrainingCalendar.week(offset: -1))))",
             line,
         ]
         if let feel = Fmt.feel(effort: last.effort, painLevel: last.painLevel, painArea: last.painArea) {

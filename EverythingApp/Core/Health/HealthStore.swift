@@ -10,8 +10,12 @@ struct DailySteps: Identifiable {
 
 struct StepsSummary {
     var today: Int
+    /// Last 14 days including today, oldest first: enough for the weekly review, which
+    /// looks back at the whole previous week.
+    var history: [DailySteps]
+
     /// Last 7 days including today, oldest first.
-    var days: [DailySteps]
+    var days: [DailySteps] { Array(history.suffix(7)) }
 
     var average: Int { days.isEmpty ? 0 : days.reduce(0) { $0 + $1.count } / days.count }
 }
@@ -59,7 +63,7 @@ struct SleepSummary {
     }
 }
 
-/// Reads steps and sleep from Apple Health. Modules observe this; it never writes
+/// Reads steps, sleep, Apple Watch energy and runs from Apple Health. Modules observe this; it never writes
 /// (except the DEBUG-only sample data helper).
 @Observable
 final class HealthStore {
@@ -73,7 +77,7 @@ final class HealthStore {
     private(set) var status: Status
     private(set) var steps: StepsSummary?
     private(set) var sleep: SleepSummary?
-    /// Measured energy per day (start of day), last 7 days. Only days with a resting
+    /// Measured energy per day (start of day), last 14 days. Only days with a resting
     /// (basal) reading are included, which in practice means an Apple Watch was worn.
     private(set) var energy: [Date: MeasuredEnergy] = [:]
     /// Running workouts from the last year, newest first.
@@ -111,7 +115,8 @@ final class HealthStore {
         }
     }
 
-    /// Reloads data if the user has already been asked for access. Never shows a prompt.
+    /// Reloads data if the user has already been asked for access. Only prompts when they
+    /// connected before and new data types have been added since.
     func refresh() async {
         guard status != .unavailable else { return }
         do {
@@ -145,14 +150,11 @@ final class HealthStore {
     // HealthKit never reveals whether read access was denied; denied types just return
     // no samples, so the UI shows zero steps / no sleep in that case.
     private func load() async throws {
-        let steps = try await fetchSteps()
-        let sleep = try await fetchSleep()
-        let energy = try await fetchEnergy()
-        let runs = try await fetchRuns()
-        self.steps = steps
-        self.sleep = sleep
-        self.energy = energy
-        self.runs = runs
+        async let steps = fetchSteps()
+        async let sleep = fetchSleep()
+        async let energy = fetchEnergy()
+        async let runs = fetchRuns()
+        (self.steps, self.sleep, self.energy, self.runs) = try await (steps, sleep, energy, runs)
         status = .connected
         onChange?()
     }
@@ -161,21 +163,21 @@ final class HealthStore {
         energy[Calendar.current.startOfDay(for: day)]
     }
 
-    /// Steps on a day in the last week; nil before that or without Health.
+    /// Steps on a day in the last two weeks; nil before that or without Health.
     func steps(on day: Date) -> Int? {
         guard let steps else { return nil }
         let calendar = Calendar.current
         if calendar.isDateInToday(day) { return steps.today }
-        return steps.days.first { calendar.isDate($0.date, inSameDayAs: day) }?.count
+        return steps.history.first { calendar.isDate($0.date, inSameDayAs: day) }?.count
     }
 
     // MARK: - Queries
 
-    /// Daily sums for the last 7 days (today included), oldest first.
+    /// Daily sums for the last 14 days (today included), oldest first.
     private func dailySums(_ type: HKQuantityTypeIdentifier, unit: HKUnit) async throws -> [(date: Date, value: Double)] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        let start = calendar.date(byAdding: .day, value: -6, to: today)!
+        let start = calendar.date(byAdding: .day, value: -13, to: today)!
 
         let descriptor = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(
@@ -199,12 +201,13 @@ final class HealthStore {
         let days = try await dailySums(.stepCount, unit: .count())
             .map { DailySteps(date: $0.date, count: Int($0.value)) }
         let todayCount = days.last { Calendar.current.isDateInToday($0.date) }?.count ?? 0
-        return StepsSummary(today: todayCount, days: days)
+        return StepsSummary(today: todayCount, history: days)
     }
 
     private func fetchEnergy() async throws -> [Date: MeasuredEnergy] {
-        let active = try await dailySums(.activeEnergyBurned, unit: .kilocalorie())
-        let basal = try await dailySums(.basalEnergyBurned, unit: .kilocalorie())
+        async let activeSums = dailySums(.activeEnergyBurned, unit: .kilocalorie())
+        async let basalSums = dailySums(.basalEnergyBurned, unit: .kilocalorie())
+        let (active, basal) = try await (activeSums, basalSums)
         let activeByDay = Dictionary(active.map { ($0.date, $0.value) }, uniquingKeysWith: +)
         var result: [Date: MeasuredEnergy] = [:]
         for day in basal where day.value > 0 {

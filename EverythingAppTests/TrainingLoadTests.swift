@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Training load and pain")
 struct TrainingLoadTests {
-    /// `kmPerWeek` spread over runs every other day for `weeks` weeks before the last 7 days.
+    /// Runs of `kmPerRun` every other day for `weeks` weeks before the last 7 days.
     private func base(weeks: Int, kmPerRun: Double) -> [LogEntry] {
         stride(from: 8, to: 7 + weeks * 7, by: 2).map {
             TestData.loggedRun(at: TestData.evening(daysAgo: $0), km: kmPerRun, seconds: kmPerRun * 420)

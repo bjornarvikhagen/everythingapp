@@ -25,6 +25,9 @@ struct TrainingCalendar {
 
     /// Keyed by start of day.
     let days: [Date: Day]
+    /// Active and lifting days per week, keyed by Monday, so streaks look weeks up instead
+    /// of scanning every day.
+    private let weeks: [Date: (active: Int, strength: Int)]
 
     init(entries: [LogEntry], runs: [Run]) {
         let calendar = Self.calendar
@@ -43,29 +46,24 @@ struct TrainingCalendar {
             }
         }
         self.days = days
+
+        var weeks: [Date: (active: Int, strength: Int)] = [:]
+        for (date, day) in days {
+            let week = Self.weekStart(from: date)
+            if day.isActive { weeks[week, default: (active: 0, strength: 0)].active += 1 }
+            if day.strength { weeks[week, default: (active: 0, strength: 0)].strength += 1 }
+        }
+        self.weeks = weeks
     }
 
     func day(_ date: Date) -> Day {
         days[Self.calendar.startOfDay(for: date)] ?? Day()
     }
 
+    /// Days are keyed by midnight, so the interval's end (the next Monday, for a week) is
+    /// left out.
     func activeDays(in interval: DateInterval) -> Int {
-        days.filter { interval.contains($0.key) && $0.value.isActive }.count
-    }
-
-    func strengthDays(in interval: DateInterval) -> Int {
-        days.filter { interval.contains($0.key) && $0.value.strength }.count
-    }
-
-    /// Weeks in a row with at least one lifting session, counted like `weekStreak`.
-    func liftingWeekStreak(now: Date = .now) -> Int {
-        var offset = strengthDays(in: Self.week(offset: 0, from: now)) > 0 ? 0 : -1
-        var streak = 0
-        while strengthDays(in: Self.week(offset: offset, from: now)) > 0 {
-            streak += 1
-            offset -= 1
-        }
-        return streak
+        days.count { $0.key >= interval.start && $0.key < interval.end && $0.value.isActive }
     }
 
     /// Monday of the week `offset` weeks from the one containing `date`.
@@ -79,42 +77,41 @@ struct TrainingCalendar {
         return DateInterval(start: start, end: calendar.date(byAdding: .weekOfYear, value: 1, to: start)!)
     }
 
-    /// Weeks in a row with at least `minDays` training days. The current week counts once
-    /// it's reached the target; until then the streak is still alive from last week.
-    func weekStreak(minDays: Int = 2, now: Date = .now) -> Int {
-        var offset = activeDays(in: Self.week(offset: 0, from: now)) >= minDays ? 0 : -1
-        var streak = 0
-        while activeDays(in: Self.week(offset: offset, from: now)) >= minDays {
-            streak += 1
-            offset -= 1
-        }
-        return streak
+    /// Weeks in a row with at least `minDays` training days.
+    func weekStreak(minDays: Int = streakDays, now: Date = .now) -> Int {
+        streak(now: now) { $0.active >= minDays }
+    }
+
+    /// Weeks in a row with at least one lifting session.
+    func liftingWeekStreak(now: Date = .now) -> Int {
+        streak(now: now) { $0.strength > 0 }
     }
 
     /// Longest run of weeks with at least `minDays` training days.
-    func longestWeekStreak(minDays: Int = 2, now: Date = .now) -> Int {
-        guard let first = days.keys.min() else { return 0 }
-        let weeks = Self.calendar.dateComponents([.weekOfYear], from: Self.weekStart(from: first), to: Self.weekStart(from: now)).weekOfYear ?? 0
+    func longestWeekStreak(minDays: Int = streakDays, now: Date = .now) -> Int {
+        guard var week = weeks.keys.min() else { return 0 }
+        let last = Self.weekStart(from: now)
         var longest = 0, current = 0
-        for offset in stride(from: -weeks, through: 0, by: 1) {
-            if activeDays(in: Self.week(offset: offset, from: now)) >= minDays {
-                current += 1
-                longest = max(longest, current)
-            } else {
-                current = 0
-            }
+        while week <= last {
+            current = (weeks[week]?.active ?? 0) >= minDays ? current + 1 : 0
+            longest = max(longest, current)
+            week = Self.calendar.date(byAdding: .weekOfYear, value: 1, to: week)!
         }
         return longest
     }
 
-    /// Training days per weekday over the last `weeks` weeks, Monday first.
-    func weekdayCounts(weeks: Int = 12, now: Date = .now) -> [Int] {
-        let since = Self.weekStart(offset: -(weeks - 1), from: now)
-        var counts = Array(repeating: 0, count: 7)
-        for (date, day) in days where date >= since && date <= now && day.isActive {
-            // Calendar weekday: 1 = Sunday … 7 = Saturday → 0 = Monday … 6 = Sunday.
-            counts[(Self.calendar.component(.weekday, from: date) + 5) % 7] += 1
+    /// Weeks in a row that `holds`, counting back from this week. The current week counts
+    /// once it holds; until then the streak is still alive from last week.
+    private func streak(now: Date, _ holds: ((active: Int, strength: Int)) -> Bool) -> Int {
+        func week(_ offset: Int) -> (active: Int, strength: Int) {
+            weeks[Self.weekStart(offset: offset, from: now)] ?? (active: 0, strength: 0)
         }
-        return counts
+        var offset = holds(week(0)) ? 0 : -1
+        var streak = 0
+        while holds(week(offset)) {
+            streak += 1
+            offset -= 1
+        }
+        return streak
     }
 }

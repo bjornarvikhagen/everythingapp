@@ -22,6 +22,11 @@ nonisolated enum Fmt {
         "\(value.formatted(.number.precision(.fractionLength(0...1)).sign(strategy: .always()))) kg"
     }
 
+    /// "80 kg × 5", or "12 reps" for bodyweight.
+    static func lift(_ weightKg: Double?, reps: Int) -> String {
+        weightKg.map { "\(Fmt.kg($0)) × \(reps)" } ?? "\(reps) reps"
+    }
+
     static func km(_ value: Double) -> String {
         "\(value.formatted(.number.precision(.fractionLength(0...2)))) km"
     }
@@ -71,6 +76,16 @@ nonisolated enum Fmt {
         #"(?<=\b(?:NOK|kr|USD|EUR))\s+(?=[+\-−]?\d)"#,                   // NOK 84
         #"(?<=\d)\s+(?=(?:NOK|kr|kg|km|kcal|min|g|h)\b|%)"#,              // 82.1 kg
     ].compactMap { try? NSRegularExpression(pattern: $0) }
+
+    /// "RPE 7 · left ankle pain 3/10", or nil when nothing was logged.
+    static func feel(effort: Int?, painLevel: Int?, painArea: String?) -> String? {
+        var parts: [String] = []
+        if let effort { parts.append("RPE \(effort)") }
+        if let pain = painLevel {
+            parts.append(pain == 0 ? "no pain" : "\(painArea.map { "\($0) pain" } ?? "pain") \(pain)/10")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     static func time(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)

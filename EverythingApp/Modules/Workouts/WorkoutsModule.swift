@@ -52,7 +52,7 @@ struct WorkoutsCard: View {
 extension WorkoutsCard {
     fileprivate var winsThisWeek: Int {
         let week = TrainingCalendar.week()
-        return LiftWin.headlines(training.wins).filter { week.contains($0.date) }.count
+        return training.wins.count { week.contains($0.date) }
     }
 
     fileprivate func kcal(_ workout: Workout) -> [String] {
@@ -103,7 +103,7 @@ struct WorkoutsDetail: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         SectionLabel(title: "\(Fmt.day(item.entry.date)) · \(Fmt.time(item.entry.date))")
-                        ForEach(LiftWin.headlines(training.wins.filter { $0.entryID == item.entry.id }).prefix(2)) {
+                        ForEach((training.winsByEntry[item.entry.id] ?? []).prefix(2)) {
                             LiftWinBadge(text: $0.badge, icon: $0.icon)
                         }
                     }

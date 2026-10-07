@@ -33,7 +33,18 @@ struct HealthConnectPanel: View {
         switch health.status {
         case .unavailable: "This device doesn't support HealthKit."
         case .failed(let reason): reason
-        default: "Everything App reads your steps and sleep. Nothing is written or shared."
+        default: "Everything App reads your steps, sleep, Apple Watch energy and runs. Nothing is written or shared."
+        }
+    }
+}
+
+extension HealthStore.Status {
+    /// Under a Health tile with nothing to show.
+    var tileCaption: String {
+        switch self {
+        case .unavailable: "No Health"
+        case .connected: "No data"
+        default: "Connect"
         }
     }
 }

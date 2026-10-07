@@ -1,9 +1,10 @@
 import Foundation
+import SwiftData
 @testable import EverythingApp
 
 /// Shared builders for tests.
 enum TestData {
-    static let calendar = Calendar.current
+    private static let calendar = Calendar.current
 
     /// 18:00 on the day `ago` days before today.
     static func evening(daysAgo ago: Int) -> Date {
@@ -48,6 +49,11 @@ enum TestData {
 
     static func temporaryStoreURL() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "tests-\(UUID().uuidString).store")
+    }
+
+    /// A SwiftData-backed store at `url`; open it twice to simulate a restart.
+    static func persistentStore(at url: URL) throws -> EntryStore {
+        EntryStore(container: try ModelContainer(for: EntryRecord.self, configurations: ModelConfiguration(url: url)))
     }
 }
 

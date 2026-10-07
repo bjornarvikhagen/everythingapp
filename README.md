@@ -11,18 +11,21 @@ EverythingApp/
   App/          entry point, root view (splash → dashboard), preview helpers
   Core/
     Theme, Components, Formatters   design system
-    Modules/    DashboardModule, ModuleRegistry, DashboardLayout (order + visibility)
+    Modules/    DashboardModule, ModuleRegistry, DashboardLayout (order + visibility),
+                BriefingContext
     Entries/    models, EntryStore (SwiftData), EntryRecord, Backup, sample data
-    AI/         OpenAIClient, StructuringService (OpenAI + offline mock)
-    Energy/     EnergyEstimator, ProfileStore
-    Health/     HealthStore (steps, sleep, Apple Watch energy)
+    AI/         OpenAIClient, StructuringService (OpenAI + offline mock), LocalDateTime
+    Energy/     EnergyEstimator, ProfileStore, GoalsStore
+    Health/     HealthStore (steps, sleep, Apple Watch energy, runs, heart rate)
+    Training/   TrainingStore, RunHistory, TrainingLoad, TrainingCalendar, TrainingPlan,
+                ExerciseHistory, LiftWins, StrengthCoach
     Markets/    MarketStore (ticker tape prices)
     News/       FTNews (Financial Times RSS)
   Features/     Dashboard, Capture (log screen, photo, Siri intent), Car (3D model),
-                Entries (rows, editor), Luna (greeting, briefing, weekly review),
-                Settings, Splash
+                Entries (rows, editor, AI edit), Luna (greeting, briefing, weekly review),
+                Settings, Share (workout cards), Splash
   Modules/      one folder per dashboard module
-  Resources/    asset catalog, Models/sports-car.usdz
+  Resources/    asset catalog, Models/sports-car.usdz, Video/car-turntable.mp4
 Config/         App.xcconfig, Info.plist, entitlements, Secrets template
 Design/         source SVGs for the car artwork
 ```
@@ -32,7 +35,8 @@ Design/         source SVGs for the car artwork
 - `AppModel` owns every store, wires them together and coordinates refreshing (launch, foreground, pull-to-refresh). New stores are added there and to `appEnvironment(_:)`; views read them with `@Environment`.
 - `EntryStore` is the log (SwiftData). `TrainingStore` holds derived run and exercise history, rebuilt only when entries or Health runs change.
 - Each module supplies its own lines for Luna through `ModuleBriefing` (daily greeting and weekly review), so Luna's code doesn't depend on module internals.
-- Goals (calories, macros, steps, weekly km) live in `GoalsStore`, set in Settings → Goals.
+- Goals (calories, macros, steps, weekly km) live in `GoalsStore`, set in Settings → Goals. Strength goals live there too but are set per exercise under Workouts.
+- Small state (goals, profile, layout, Luna's memory, the plan) is JSON in UserDefaults via `UserDefaults.decoded` / `setEncoded`.
 
 ## Adding a module
 
@@ -60,14 +64,14 @@ It then shows on the dashboard under its section and as a toggle in Settings, wh
 
 Entries are stored with SwiftData (`EntryRecord`, payload as JSON so models evolve without migrations). The schema is CloudKit-compatible:
 
-- **Backup:** Settings → Data → Export backup writes one JSON file (entries + profile), e.g. to iCloud Drive. Import merges by id.
+- **Backup:** Settings → Data → Export backup writes one JSON file (entries, profile and goals), e.g. to iCloud Drive. Import merges by id.
 - **iCloud sync:** set `ICLOUD_SYNC = YES` (App.xcconfig or Secrets.xcconfig) to sign with `Config/EverythingApp-iCloud.entitlements`. Needs a paid Apple Developer account; free Personal Teams can't sign iCloud.
 
 ## Luna
 
 - **Greeting** (dashboard header, two-line preview): general, markets-led, from FT top and markets headlines. Rewritten hourly, after logging, or on pull-to-refresh.
 - **Markets briefing** (tap the preview): one or two FT market stories retold in Luna's words, with links.
-- **Weekly review** (module): training, PRs, weight, energy balance, sleep, steps and portfolio for the week; optional Sunday 19:00 reminder in Settings.
+- **Weekly review** (module): leads with running (and the plan, if any), then training and lifting wins, strength goals, weight, energy balance, sleep, steps and portfolio for the week; optional Sunday 19:00 reminder in Settings.
 
 ## Energy
 
@@ -80,7 +84,7 @@ Settings → Profile holds sex, age and height; weight comes from the latest wei
 
 ## Apple Health
 
-Steps, sleep and Watch energy are read-only. The simulator's Health app is empty: in debug builds, Settings → Apple Health → "Add sample Health data" writes a week of samples.
+Health data (steps, sleep, Watch energy, runs and heart rate) is read-only; steps and energy cover the last 14 days so the weekly review has the whole previous week. The simulator's Health app is empty: in debug builds, Settings → Apple Health → "Add sample Health data" writes a week of samples.
 
 ## Secrets
 

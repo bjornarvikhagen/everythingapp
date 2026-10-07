@@ -13,6 +13,13 @@ struct WorkoutShareSummary {
         let detail: String
     }
 
+    /// A lifting win (gold) or a running record (running orange).
+    struct Record: Hashable {
+        let text: String
+        let icon: String
+        let tint: Color
+    }
+
     var title: String
     var date: Date
     var icon: String
@@ -25,7 +32,7 @@ struct WorkoutShareSummary {
     var trend: [Double]
     var stats: [Stat]
     var rows: [Row]
-    var records: [String]
+    var records: [Record]
 
     init(entry: LogEntry, workout: Workout, entries: [LogEntry], training: TrainingStore, estimator: EnergyEstimator?) {
         title = workout.title ?? (workout.exercises.isEmpty ? workout.cardio.first?.activity.label ?? "Workout" : "Workout")
@@ -68,7 +75,7 @@ struct WorkoutShareSummary {
 
         stats = Self.stats(workout, estimator: estimator)
         rows = workout.exercises.map {
-            Row(name: $0.name, detail: "\($0.sets) × \($0.reps)  \($0.weightKg.map(Fmt.kg) ?? "BW")")
+            Row(name: $0.name, detail: "\($0.sets) × \($0.reps)  \($0.loadText)")
         } + workout.cardio.map { session in
             Row(name: session.activity.label, detail: [
                 session.distanceKm.map(Fmt.km),
@@ -77,11 +84,13 @@ struct WorkoutShareSummary {
             ].compactMap { $0 }.joined(separator: " · "))
         }
 
-        let liftRecords = LiftWin.headlines(training.wins.filter { $0.entryID == entry.id }).map(\.badge)
+        let liftRecords = (training.winsByEntry[entry.id] ?? []).map {
+            Record(text: $0.badge, icon: $0.icon, tint: Theme.Tint.win)
+        }
         let runRecords = training.runs.runs
             .filter { $0.loggedEntry?.id == entry.id }
             .flatMap(\.records)
-            .map(\.badge)
+            .map { Record(text: $0.badge, icon: "trophy.fill", tint: Theme.Tint.running) }
         records = liftRecords + runRecords
     }
 
@@ -126,7 +135,7 @@ struct WorkoutShareCard: View {
     /// Rows the base height holds, how tall each one after that is, and the most shown.
     private static let baseRows = 5
     private static let rowHeight: CGFloat = 22
-    static let maxRows = 10
+    private static let maxRows = 10
 
     /// Taller for longer sessions, so every activity up to `maxRows` shows.
     static func height(for summary: WorkoutShareSummary) -> CGFloat {
@@ -135,7 +144,6 @@ struct WorkoutShareCard: View {
     }
 
     private let tint = Theme.Tint.workouts
-    private var maxRows: Int { Self.maxRows }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -249,7 +257,7 @@ struct WorkoutShareCard: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(summary.rows.prefix(maxRows), id: \.self) { row in
+            ForEach(summary.rows.prefix(Self.maxRows), id: \.self) { row in
                 HStack {
                     Text(row.name)
                         .foregroundStyle(Theme.textPrimary)
@@ -261,8 +269,8 @@ struct WorkoutShareCard: View {
                         .lineLimit(1)
                 }
             }
-            if summary.rows.count > maxRows {
-                Text("+ \(summary.rows.count - maxRows) more")
+            if summary.rows.count > Self.maxRows {
+                Text("+ \(summary.rows.count - Self.maxRows) more")
                     .foregroundStyle(Theme.textTertiary)
             }
         }
@@ -279,14 +287,14 @@ struct WorkoutShareCard: View {
             ForEach((1...max(summary.records.count, 1)).reversed(), id: \.self) { count in
                 HStack(spacing: 6) {
                     ForEach(summary.records.prefix(count), id: \.self) { record in
-                        Label(record, systemImage: "trophy.fill")
+                        Label(record.text, systemImage: record.icon)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.Tint.running)
+                            .foregroundStyle(record.tint)
                             .lineLimit(1)
                             .fixedSize()
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Capsule().fill(Theme.Tint.running.opacity(0.14)))
+                            .background(Capsule().fill(record.tint.opacity(0.14)))
                     }
                 }
             }
@@ -348,12 +356,12 @@ struct WorkoutShareSheet: View {
                             .frame(width: geo.size.width, height: size.height * scale, alignment: .top)
                     }
                     .onAppear { render(summary) }
-                }
-                if let image, let summary {
-                    ShareLink(item: image, preview: SharePreview(summary.title, image: image)) {
-                        Label("Share", systemImage: "square.and.arrow.up")
+                    if let image {
+                        ShareLink(item: image, preview: SharePreview(summary.title, image: image)) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
                     }
-                    .buttonStyle(PrimaryButtonStyle())
                 }
             }
             .padding(Theme.gutter)

@@ -122,9 +122,9 @@ struct MockStructuringService: StructuringService {
 
     private static let activities: [(keys: [String], activity: Activity)] = [
         (["ran", "run", "jog"], .run),
-        (["cycl", "bike", "biked", "rode"], .ride),
+        (["cycl", "bike", "rode"], .ride),
         (["swam", "swim"], .swim),
-        (["walk", "hike", "hiked"], .walk),
+        (["walk", "hike"], .walk),
         (["rowed", "rowing"], .row),
     ]
 

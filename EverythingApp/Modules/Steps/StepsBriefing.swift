@@ -9,7 +9,7 @@ enum StepsBriefing {
     }
 
     static func weekly(_ c: BriefingContext) -> [String] {
-        let days = (c.steps?.days ?? []).filter { c.week.contains($0.date) }
+        let days = (c.steps?.history ?? []).filter { c.week.contains($0.date) }
         guard !days.isEmpty else { return [] }
         return ["STEPS", "- \(Fmt.number(days.map(\.count).reduce(0, +) / days.count)) a day on average (goal \(Fmt.number(c.goals.steps)))"]
     }

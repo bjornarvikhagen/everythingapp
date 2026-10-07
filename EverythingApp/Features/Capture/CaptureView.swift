@@ -13,6 +13,8 @@ struct CaptureView: View {
     @State private var kind: EntryKind
     @State private var phase: Phase = .editing
     @State private var drafts: [Draft] = []
+    /// The text the drafts came from; the editor may have changed since.
+    @State private var structuredText = ""
     @State private var savedCount = 0
     @FocusState private var editorFocused: Bool
     /// Logging for an earlier day: entries without a date of their own go there.
@@ -58,10 +60,11 @@ struct CaptureView: View {
                     case .structuring:
                         StructuringIndicator()
                     case .review:
+                        let records = newRecords
                         VStack(alignment: .leading, spacing: 10) {
                             SectionLabel(title: "Structured by \(service.name)")
-                            if !newRecords.isEmpty {
-                                WinsBanner(wins: newRecords)
+                            if !records.isEmpty {
+                                WinsBanner(wins: records)
                             }
                             ForEach($drafts) { $draft in
                                 EntryPreviewCard(payload: draft.payload, date: $draft.date)
@@ -135,9 +138,7 @@ struct CaptureView: View {
                 .scrollContentBackground(.hidden)
                 .foregroundStyle(Theme.textPrimary)
                 .frame(minHeight: 170)
-                .onChange(of: text) {
-                    if phase != .editing && phase != .structuring { phase = .editing }
-                }
+                .onChange(of: text) { backToEditing() }
         }
         .font(.body)
         // Photo controls sit in the editor's bottom corner: a thumbnail once attached.
@@ -151,9 +152,7 @@ struct CaptureView: View {
             }
             .padding(4)
         }
-        .onChange(of: photo) {
-            if phase != .editing && phase != .structuring { phase = .editing }
-        }
+        .onChange(of: photo) { backToEditing() }
         .card(padding: 12)
     }
 
@@ -171,8 +170,7 @@ struct CaptureView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(Capsule().fill(Theme.surface))
-                        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                        .capsuleSurface()
                 }
                 .buttonStyle(PressableStyle())
             }
@@ -225,12 +223,12 @@ struct CaptureView: View {
         }
         guard !workouts.isEmpty else { return [] }
 
+        let all = store.entries + draftEntries
         let draftRunIDs = Set(workouts.flatMap { $0.cardio.map(\.id.uuidString) })
-        let runs = draftRunIDs.isEmpty ? [] : RunHistory(entries: store.entries + draftEntries, healthRuns: health.runs)
-            .runs.filter { draftRunIDs.contains($0.id) }.flatMap(\.records).map(\.badge)
+        let runs = draftRunIDs.isEmpty ? [] : RunHistory(entries: all, healthRuns: health.runs)
+            .runs.filter { $0.loggedSessionID.map(draftRunIDs.contains) ?? false }.flatMap(\.records).map(\.badge)
 
         let draftIDs = Set(draftEntries.map(\.id))
-        let all = store.entries + draftEntries
         let lifts = workouts.allSatisfy(\.exercises.isEmpty) ? [] : LiftWin.headlines(
             LiftWin.all(from: all, exercises: ExerciseHistory.all(from: all)).filter { draftIDs.contains($0.entryID) }
         ).map(\.badge)
@@ -252,6 +250,11 @@ struct CaptureView: View {
 
     // MARK: - Actions
 
+    /// Changing the input after structuring discards the review.
+    private func backToEditing() {
+        if phase != .structuring { phase = .editing }
+    }
+
     private var trimmedText: String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -261,6 +264,7 @@ struct CaptureView: View {
         let images = photo.map { [$0.jpeg] } ?? []
         guard !input.isEmpty || !images.isEmpty else { return }
         editorFocused = false
+        structuredText = input
         withAnimation { phase = .structuring }
 
         Task {
@@ -291,7 +295,7 @@ struct CaptureView: View {
     }
 
     private func save() {
-        let rawText = trimmedText
+        let rawText = structuredText
         store.log(
             drafts.map { LogEntry(id: $0.id, date: $0.date, rawText: rawText, payload: $0.payload) },
             keepingSeparate: Set(drafts.filter(\.separate).map(\.id))
@@ -353,8 +357,7 @@ private struct SessionNotice: View {
         .font(.subheadline)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(Capsule().fill(Theme.surface))
-        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+        .capsuleSurface()
     }
 }
 

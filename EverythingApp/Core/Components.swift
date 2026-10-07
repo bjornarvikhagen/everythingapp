@@ -6,10 +6,8 @@ import Charts
 /// Near-black card, faintly lit from above: a barely-there gradient fill and a hairline
 /// edge that catches the light at the top and fades out towards the bottom.
 private struct CardBackground: View {
-    var cornerRadius: CGFloat = Theme.corner
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
         shape
             .fill(LinearGradient(
                 colors: [Color(white: 0.05), Theme.surface, Color(white: 0.02)],
@@ -32,6 +30,12 @@ private struct CardBackground: View {
 extension View {
     func card(padding: CGFloat = 18) -> some View {
         self.padding(padding).background(CardBackground())
+    }
+
+    /// Pill-shaped surface with a hairline edge: chips, notices, secondary buttons.
+    func capsuleSurface() -> some View {
+        background(Capsule().fill(Theme.surface))
+            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
     }
 }
 
@@ -178,10 +182,45 @@ struct IntegrationPlaceholder: View {
 
 // MARK: - Data viz
 
+extension View {
+    /// The app's y axis: leading labels over faint grid lines.
+    func gridYAxis() -> some View {
+        chartYAxis {
+            AxisMarks(position: .leading) {
+                AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                AxisValueLabel().foregroundStyle(Theme.textTertiary)
+            }
+        }
+    }
+
+    /// One weekday label a day: "Mon", "Tue"…
+    func weekdayXAxis() -> some View {
+        chartXAxis {
+            AxisMarks(values: .stride(by: .day)) {
+                AxisValueLabel(format: .dateTime.weekday(.abbreviated))
+                    .foregroundStyle(Theme.textTertiary)
+            }
+        }
+    }
+}
+
+/// "Average ......... 7h 32m"
+struct StatRow: View {
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(label).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Text(value).monospacedDigit().foregroundStyle(Theme.textPrimary)
+        }
+    }
+}
+
 struct Sparkline: View {
     let values: [Double]
     var tint: Color = Theme.glow
-    var filled = true
 
     private struct Point: Identifiable {
         let id: Int
@@ -196,19 +235,17 @@ struct Sparkline: View {
         let floor = lo - pad
 
         Chart(points) { point in
-            if filled {
-                AreaMark(
-                    x: .value("Index", point.id),
-                    yStart: .value("Floor", floor),
-                    yEnd: .value("Value", point.value)
-                )
-                .interpolationMethod(.catmullRom)
-                .foregroundStyle(LinearGradient(
-                    colors: [tint.opacity(0.16), tint.opacity(0)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ))
-            }
+            AreaMark(
+                x: .value("Index", point.id),
+                yStart: .value("Floor", floor),
+                yEnd: .value("Value", point.value)
+            )
+            .interpolationMethod(.catmullRom)
+            .foregroundStyle(LinearGradient(
+                colors: [tint.opacity(0.16), tint.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            ))
             LineMark(x: .value("Index", point.id), y: .value("Value", point.value))
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(tint)
@@ -287,8 +324,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.textPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: 54)
-            .background(Capsule().fill(Theme.surface))
-            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+            .capsuleSurface()
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }

@@ -28,7 +28,7 @@ struct SleepCard: View {
             }
         } else {
             StatTile(value: "–") {
-                Text(health.status == .connected ? "No data" : "Connect").foregroundStyle(Theme.textTertiary)
+                Text(health.status.tileCaption).foregroundStyle(Theme.textTertiary)
             }
         }
     }
@@ -65,27 +65,13 @@ struct SleepDetail: View {
                         .cornerRadius(5)
                         .foregroundStyle(night.id == sleep.lastNight?.id ? Theme.Tint.sleep : Theme.Tint.sleep.opacity(0.35))
                     }
-                    .chartXAxis {
-                        AxisMarks(values: .stride(by: .day)) {
-                            AxisValueLabel(format: .dateTime.weekday(.abbreviated))
-                                .foregroundStyle(Theme.textTertiary)
-                        }
-                    }
-                    .chartYAxis {
-                        AxisMarks(position: .leading) {
-                            AxisGridLine().foregroundStyle(.white.opacity(0.06))
-                            AxisValueLabel().foregroundStyle(Theme.textTertiary)
-                        }
-                    }
+                    .weekdayXAxis()
+                    .gridYAxis()
                     .frame(height: 200)
                     .card()
 
-                    HStack {
-                        Text("Average").foregroundStyle(Theme.textSecondary)
-                        Spacer()
-                        Text(Fmt.duration(sleep.average)).monospacedDigit().foregroundStyle(Theme.textPrimary)
-                    }
-                    .card()
+                    StatRow(label: "Average", value: Fmt.duration(sleep.average))
+                        .card()
                 }
             }
         } else {

@@ -28,14 +28,13 @@ final class WeeklyReviewStore {
     init(client: OpenAIClient? = .fromBundle(), defaults: UserDefaults = .standard) {
         self.client = client
         self.defaults = defaults
-        review = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode(Review.self, from: $0) }
+        review = defaults.decoded(Review.self, forKey: Self.storageKey)
     }
 
     /// Fixed review, no network. For previews.
     init(preview review: Review?) {
         client = nil
-        defaults = UserDefaults(suiteName: "previews") ?? .standard
+        defaults = .previews
         self.review = review
     }
 
@@ -83,9 +82,7 @@ final class WeeklyReviewStore {
                 createdAt: .now
             )
             review = new
-            if let data = try? JSONEncoder().encode(new) {
-                defaults.set(data, forKey: Self.storageKey)
-            }
+            defaults.setEncoded(new, forKey: Self.storageKey)
         } catch {
             logger.error("Weekly review failed: \(error)")
         }
@@ -126,18 +123,18 @@ final class WeeklyReviewStore {
     ])
 
     private static let persona = """
-    You are Luna, the voice of the Everything App. Write the user's weekly review from the \\
+    You are Luna, the voice of the Everything App. Write the user's weekly review from the \
     week's numbers: a coach and a friend looking back at the week together.
 
     Running is the user's main focus: lead with it (distance vs the week before, the key \
     runs, pace and heart rate trends, new records, and what the race predictions say). Then \
-    cover the rest: training (sessions, what improved, new personal bests, \\
-    compared with the week before), body weight, food and energy balance, sleep and steps, \\
-    and the portfolio's move. Notice patterns and give one concrete, kind suggestion for next \\
+    cover the rest: training (sessions, what improved, new personal bests, \
+    compared with the week before), body weight, food and energy balance, sleep and steps, \
+    and the portfolio's move. Notice patterns and give one concrete, kind suggestion for next \
     week. If a section has no data, skip it rather than inventing anything.
 
     Rules:
-    - Use only facts from the briefing. Compute differences from its numbers. Calorie burn \\
+    - Use only facts from the briefing. Compute differences from its numbers. Calorie burn \
     figures are estimates unless marked as measured.
     - headline: 3 to 7 words, no emoji, no trailing period.
     - summary: 3 to 5 sentences, warm and specific, plain text.

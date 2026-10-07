@@ -204,11 +204,6 @@ struct PortfolioDetail: View {
     }
 
     private func row(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(Theme.textSecondary)
-            Spacer()
-            Text(value).monospacedDigit().foregroundStyle(Theme.textPrimary)
-        }
-        .font(.subheadline)
+        StatRow(label: label, value: value).font(.subheadline)
     }
 }

@@ -9,14 +9,16 @@ final class TrainingStore {
     private(set) var runs = RunHistory(entries: [], healthRuns: [])
     private(set) var exercises: [ExerciseHistory] = []
     private(set) var calendar = TrainingCalendar(entries: [], runs: [])
-    /// Lifting records and milestones, newest first.
+    /// Lifting records and milestones, the best one per exercise per workout, newest first.
     private(set) var wins: [LiftWin] = []
+    private(set) var winsByEntry: [LogEntry.ID: [LiftWin]] = [:]
 
     func rebuild(entries: [LogEntry], healthRuns: [HealthRun]) {
         runs = RunHistory(entries: entries, healthRuns: healthRuns)
         exercises = ExerciseHistory.all(from: entries)
         calendar = TrainingCalendar(entries: entries, runs: runs.runs)
-        wins = LiftWin.all(from: entries, exercises: exercises)
+        wins = LiftWin.headlines(LiftWin.all(from: entries, exercises: exercises))
+        winsByEntry = Dictionary(grouping: wins, by: \.entryID)
     }
 
     func exercise(_ key: String) -> ExerciseHistory? {

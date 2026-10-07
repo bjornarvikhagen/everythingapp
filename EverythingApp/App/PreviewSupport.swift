@@ -4,7 +4,7 @@ extension AppModel {
     /// Sample data and isolated settings, so previews don't touch real data or the network.
     static var preview: AppModel {
         AppModel(
-            layout: DashboardLayout(defaults: UserDefaults(suiteName: "previews") ?? .standard),
+            layout: DashboardLayout(defaults: .previews),
             entries: .sample(),
             portfolio: PortfolioStore(snapshot: .sample),
             market: MarketStore(preview: [

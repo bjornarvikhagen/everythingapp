@@ -23,8 +23,8 @@ struct RunningCard: View {
 
     var body: some View {
         let history = training.runs
-        let thisWeek = history.distance(in: RunHistory.week(offset: 0))
-        let lastWeek = history.distance(in: RunHistory.week(offset: -1))
+        let thisWeek = history.distance(in: TrainingCalendar.week(offset: 0))
+        let lastWeek = history.distance(in: TrainingCalendar.week(offset: -1))
 
         if let last = history.runs.first {
             HStack(alignment: .bottom, spacing: 16) {
@@ -126,8 +126,8 @@ struct RunningDetail: View {
 
     var body: some View {
         let history = training.runs
-        let thisWeek = history.distance(in: RunHistory.week(offset: 0))
-        let lastWeek = history.distance(in: RunHistory.week(offset: -1))
+        let thisWeek = history.distance(in: TrainingCalendar.week(offset: 0))
+        let lastWeek = history.distance(in: TrainingCalendar.week(offset: -1))
 
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {

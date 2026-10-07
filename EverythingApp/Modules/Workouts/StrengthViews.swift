@@ -3,11 +3,6 @@ import SwiftUI
 // Lifting wins, strength goals and next-session targets, shown under Workouts and on
 // each exercise.
 
-extension Theme.Tint {
-    /// Gold, for lifting wins.
-    static let win = Color(red: 0.98, green: 0.8, blue: 0.46)
-}
-
 struct LiftWinBadge: View {
     let text: String
     var icon = "trophy.fill"
@@ -33,7 +28,7 @@ struct LiftWinsSection: View {
     var limit = 6
 
     var body: some View {
-        let recent = LiftWin.headlines(training.wins).prefix(limit)
+        let recent = training.wins.prefix(limit)
         let monthAgo = Date.now.addingTimeInterval(-30 * 86_400)
         let lifted = store.workouts.reduce(0) { $0 + $1.workout.totalVolumeKg }
 
@@ -42,7 +37,7 @@ struct LiftWinsSection: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 0) {
                     stat("\(training.calendar.liftingWeekStreak())", "week streak")
-                    stat("\(LiftWin.headlines(training.wins).filter { $0.date >= monthAgo }.count)", "wins in 30 days")
+                    stat("\(training.wins.count { $0.date >= monthAgo })", "wins in 30 days")
                     stat(lifted >= 1000 ? "\(((lifted / 100).rounded() / 10).formatted()) t" : Fmt.kg(lifted), "lifted, all time")
                 }
                 if recent.isEmpty {
@@ -404,7 +399,7 @@ struct GoalSheet: View {
                     }
                     .onChange(of: exerciseKey) { applySuggestion() }
                     if let best = history?.best {
-                        LabeledContent("Best so far", value: best.weightKg.map { "\(Fmt.kg($0)) × \(best.reps)" } ?? "\(best.reps) reps")
+                        LabeledContent("Best so far", value: Fmt.lift(best.weightKg, reps: best.reps))
                     }
                 }
                 .listRowBackground(Theme.surface)

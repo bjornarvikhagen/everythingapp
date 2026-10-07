@@ -119,7 +119,7 @@ extension LiftWin {
             }
 
             if let kg = session.weightKg {
-                let lifted = "\(Fmt.kg(kg)) × \(session.reps)"
+                let lifted = Fmt.lift(kg, reps: session.reps)
                 let heaviestBefore = earlier.compactMap(\.weightKg).max() ?? 0
                 if kg > heaviestBefore {
                     win(.heaviest, lifted)
@@ -176,6 +176,11 @@ extension LiftWin {
     /// 20 kg plates a side on a 20 kg bar.
     static func plates(_ kg: Double) -> Int {
         max(0, Int(((kg - 20) / 40).rounded(.down)))
+    }
+
+    /// The bar loaded with this many 20 kg plates a side.
+    static func weight(plates: Int) -> Double {
+        20 + 40 * Double(plates)
     }
 
     /// Plate milestones only mean something on barbell lifts.

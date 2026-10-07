@@ -36,7 +36,7 @@ final class LunaStore {
     }
 
     /// A greeting younger than this is reused unless the log changed.
-    static let freshFor: TimeInterval = 60 * 60
+    private static let freshFor: TimeInterval = 60 * 60
 
     private(set) var greeting: Greeting?
     private(set) var isThinking = false
@@ -50,15 +50,14 @@ final class LunaStore {
     init(client: OpenAIClient? = .fromBundle(), defaults: UserDefaults = .standard) {
         self.client = client
         self.defaults = defaults
-        memory = defaults.data(forKey: Self.storageKey)
-            .flatMap { try? JSONDecoder().decode(Memory.self, from: $0) } ?? Memory()
+        memory = defaults.decoded(Memory.self, forKey: Self.storageKey) ?? Memory()
         greeting = memory.greeting
     }
 
     /// Fixed greeting, no network. For previews.
     init(preview greeting: Greeting) {
         client = nil
-        defaults = UserDefaults(suiteName: "previews") ?? .standard
+        defaults = .previews
         memory = Memory(greeting: greeting)
         self.greeting = greeting
     }
@@ -119,9 +118,7 @@ final class LunaStore {
             memory.greeting = new
             memory.lastVisit = .now
             memory.lastPortfolioTotal = context.portfolio?.total ?? memory.lastPortfolioTotal
-            if let data = try? JSONEncoder().encode(memory) {
-                defaults.set(data, forKey: Self.storageKey)
-            }
+            defaults.setEncoded(memory, forKey: Self.storageKey)
         } catch {
             logger.error("Luna greeting failed: \(error)")
         }

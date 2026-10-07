@@ -12,7 +12,7 @@ struct LogAnythingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let service: any StructuringService = OpenAIStructuringService.fromBundle() ?? MockStructuringService()
+        let service = StructuringServices.configured()
         let structured = try await service.structure(text, as: .auto)
         guard !structured.isEmpty else {
             return .result(dialog: "I couldn't find anything to log in that.")

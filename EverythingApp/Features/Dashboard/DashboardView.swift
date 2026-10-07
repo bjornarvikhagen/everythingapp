@@ -136,14 +136,14 @@ private struct DashboardHeader: View {
     }
 }
 
-/// One-line preview of Luna's message under the title; the full text is in the Briefing.
-/// The sparkle pulses while she writes a new one.
 enum DashboardRoute: Hashable {
     case briefing
     /// Progress for one exercise, by `ExerciseHistory.key`.
     case exercise(String)
 }
 
+/// One-line preview of Luna's message under the title; the full text is in the Briefing.
+/// The sparkle pulses while she writes a new one.
 private struct LunaLine: View {
     let message: String?
     let isThinking: Bool
@@ -196,8 +196,7 @@ private struct CaptureBar: View {
             .font(.subheadline)
             .padding(.horizontal, 20)
             .frame(height: 54)
-            .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+            .capsuleSurface()
         }
         .buttonStyle(PressableStyle())
         .padding(.horizontal, Theme.gutter)

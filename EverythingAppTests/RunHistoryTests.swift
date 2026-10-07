@@ -14,6 +14,14 @@ struct RunHistoryTests {
         #expect(run.duration == watch.duration)  // the watch's numbers win
         #expect(run.avgHeartRate == 163)
         #expect(run.runType == .tempo)  // the user's label is kept
+        #expect(run.loggedEntry?.id == logged.id)  // records can still be traced to the log
+    }
+
+    @Test func oneWatchRunTakesOnlyOneLoggedRun() {
+        let watch = TestData.healthRun(daysAgo: 4, km: 10, paceSecPerKm: 309)
+        let first = TestData.loggedRun(at: watch.start.addingTimeInterval(600), km: 10, seconds: 3100)
+        let second = TestData.loggedRun(at: watch.start.addingTimeInterval(5400), km: 10.5, seconds: 3200)
+        #expect(RunHistory(entries: [first, second], healthRuns: [watch]).runs.count == 2)
     }
 
     @Test func distinctRunsAreNotMerged() {
@@ -68,7 +76,7 @@ struct RunHistoryTests {
     }
 
     @Test func weeklyDistanceEndsWithThisWeek() {
-        let thisWeek = RunHistory.week(offset: 0)
+        let thisWeek = TrainingCalendar.week(offset: 0)
         let inThisWeek = TestData.loggedRun(at: thisWeek.start.addingTimeInterval(3600), km: 6, seconds: 2000)
         let history = RunHistory(entries: [inThisWeek], healthRuns: [])
         let weeks = history.weeklyDistance(weeks: 8)

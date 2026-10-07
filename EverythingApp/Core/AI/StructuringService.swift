@@ -21,6 +21,13 @@ protocol StructuringService {
     func revise(_ workout: Workout, instruction: String) async throws -> Workout
 }
 
+enum StructuringServices {
+    /// OpenAI when a key is configured, otherwise the offline mock.
+    static func configured() -> any StructuringService {
+        OpenAIStructuringService.fromBundle() ?? MockStructuringService()
+    }
+}
+
 extension StructuringService {
     func structure(_ text: String, as kind: EntryKind) async throws -> [StructuredEntry] {
         try await structure(text, images: [], as: kind)

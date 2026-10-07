@@ -4,8 +4,8 @@ import Observation
 import OSLog
 import SwiftData
 
-/// Everything the user has logged. Views read `entries`; writes go through `add`/`remove`,
-/// which update memory and the SwiftData database together.
+/// Everything the user has logged. Views read `entries`; writes go through `log`, `add`,
+/// `update` and `remove`, which update memory and the SwiftData database together.
 @Observable
 final class EntryStore {
     /// Newest first.
@@ -19,6 +19,8 @@ final class EntryStore {
     /// Derived once per change rather than on every read (cards read these each render).
     private(set) var workouts: [(entry: LogEntry, workout: Workout)] = []
     private(set) var weights: [(entry: LogEntry, kg: Double)] = []
+    /// Workouts other than plain runs (gym, mixed sessions, rides, swims…), newest first.
+    private(set) var nonRunWorkouts: [(entry: LogEntry, workout: Workout)] = []
 
     /// Called after every change to `entries` (add, edit, delete, reload).
     @ObservationIgnored var onChange: (() -> Void)?
@@ -48,6 +50,11 @@ final class EntryStore {
             // Delivered on the main queue (see `queue:` above).
             MainActor.assumeIsolated { self?.reload() }
         }
+    }
+
+    // Siri logging makes a short-lived store each time; don't leave its observer behind.
+    isolated deinit {
+        remoteChanges.map(NotificationCenter.default.removeObserver)
     }
 
     /// The app's on-disk store. Falls back to memory-only if the database can't be opened,
@@ -173,8 +180,6 @@ final class EntryStore {
         }
     }
 
-    // MARK: Queries used by modules
-
     private func rebuildDerived() {
         workouts = entries.compactMap { entry -> (entry: LogEntry, workout: Workout)? in
             guard case .workout(let workout) = entry.payload else { return nil }
@@ -184,16 +189,18 @@ final class EntryStore {
             guard case .weight(let kg) = entry.payload else { return nil }
             return (entry, kg)
         }
+        nonRunWorkouts = workouts.filter { !$0.workout.isRunOnly }
     }
+
+    // MARK: Queries used by modules
 
     /// The latest weigh-in and the one to compare it with: the earlier weigh-in closest to
     /// `days` before it. With sparse data that may be much nearer or further back than
     /// `days`, so callers label the change by the reference's actual date.
     func weightComparison(days: Double = 7) -> (latest: (date: Date, kg: Double), reference: (date: Date, kg: Double))? {
-        let all = weights
-        guard let latest = all.first else { return nil }
+        guard let latest = weights.first else { return nil }
         let target = latest.entry.date.addingTimeInterval(-days * 86_400)
-        let earlier = all.dropFirst().filter { !Calendar.current.isDate($0.entry.date, inSameDayAs: latest.entry.date) }
+        let earlier = weights.dropFirst().filter { !Calendar.current.isDate($0.entry.date, inSameDayAs: latest.entry.date) }
         guard let reference = earlier.min(by: {
             abs($0.entry.date.timeIntervalSince(target)) < abs($1.entry.date.timeIntervalSince(target))
         }) else { return nil }
@@ -201,20 +208,15 @@ final class EntryStore {
     }
 
     func meals(on day: Date) -> [(entry: LogEntry, meal: Meal)] {
-        entries.compactMap { entry -> (entry: LogEntry, meal: Meal)? in
-            guard case .meal(let meal) = entry.payload,
-                  Calendar.current.isDate(entry.date, inSameDayAs: day) else { return nil }
+        guard let interval = Calendar.current.dateInterval(of: .day, for: day) else { return [] }
+        return entries.compactMap { entry -> (entry: LogEntry, meal: Meal)? in
+            guard case .meal(let meal) = entry.payload, interval.contains(entry.date) else { return nil }
             return (entry, meal)
         }
     }
 
-    /// Workouts other than plain runs (gym, mixed sessions, rides, swims…), newest first.
-    var nonRunWorkouts: [(entry: LogEntry, workout: Workout)] {
-        workouts.filter { !$0.workout.isRunOnly }
-    }
-
     func nonRunWorkoutCount(sinceStartOfWeekContaining date: Date = .now) -> Int {
-        guard let start = Calendar.current.dateInterval(of: .weekOfYear, for: date)?.start else { return 0 }
-        return nonRunWorkouts.filter { $0.entry.date >= start }.count
+        let start = TrainingCalendar.weekStart(from: date)
+        return nonRunWorkouts.count { $0.entry.date >= start }
     }
 }

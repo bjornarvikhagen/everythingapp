@@ -177,7 +177,7 @@ struct MealFields: View {
 
 struct LabeledField<Content: View>: View {
     let label: String
-    @ViewBuilder var content: Content
+    let content: Content
 
     init(_ label: String, @ViewBuilder content: () -> Content) {
         self.label = label
@@ -202,7 +202,7 @@ struct LabeledField<Content: View>: View {
 /// pushes the parsed value out. Empty means nil.
 struct DecimalField: View {
     @Binding var value: Double?
-    var placeholder = "–"
+    let placeholder: String
     @State private var text: String
 
     init(value: Binding<Double?>, placeholder: String = "–") {

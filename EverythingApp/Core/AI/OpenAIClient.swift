@@ -27,7 +27,8 @@ struct OpenAIClient {
         images: [Data] = [],
         schemaName: String,
         schema: [String: Any],
-        reasoningEffort: String = "low"
+        reasoningEffort: String = "low",
+        timeout: TimeInterval = 60
     ) async throws -> Reply {
         let userContent: Any = images.isEmpty ? user : [["type": "input_text", "text": user]] + images.map {
             ["type": "input_image", "image_url": "data:image/jpeg;base64,\($0.base64EncodedString())"]
@@ -51,7 +52,7 @@ struct OpenAIClient {
 
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
         request.httpMethod = "POST"
-        request.timeoutInterval = 60
+        request.timeoutInterval = timeout
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

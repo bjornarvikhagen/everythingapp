@@ -9,6 +9,7 @@ struct BriefingContext {
     let portfolio: PortfolioSnapshot?
     let estimator: EnergyEstimator?
     let goals: GoalsStore.Goals
+    var plan: TrainingPlan? = nil
     /// Portfolio total at the user's previous visit (daily greeting only).
     var lastPortfolioTotal: Double?
     /// The week under review (weekly review only).

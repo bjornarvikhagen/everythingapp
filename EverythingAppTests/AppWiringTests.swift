@@ -13,7 +13,8 @@ struct AppWiringTests {
             profile: ProfileStore(preview: .init(sex: .male, birthYear: 1996, heightCm: 182, weightKg: 80)),
             goals: GoalsStore(preview: .init()),
             luna: LunaStore(preview: .init(headline: "", message: "", createdAt: .now, entryCount: 0)),
-            reviews: WeeklyReviewStore(preview: nil)
+            reviews: WeeklyReviewStore(preview: nil),
+            plan: TrainingPlanStore(preview: nil)
         )
     }
 

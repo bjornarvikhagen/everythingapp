@@ -1,7 +1,9 @@
 import Foundation
 
-enum RaceDistance: CaseIterable {
+enum RaceDistance: String, CaseIterable, Codable, Identifiable {
     case fiveK, tenK, half, marathon
+
+    var id: String { rawValue }
 
     var km: Double {
         switch self {
@@ -60,6 +62,9 @@ struct Run: Identifiable {
     let maxHeartRate: Int?
     let elevationGainM: Double?
     let runType: RunType?
+    var effort: Int? = nil
+    var painLevel: Int? = nil
+    var painArea: String? = nil
     let source: Source
     /// Records this run set when it happened.
     var records: [RunRecord] = []
@@ -111,16 +116,18 @@ struct RunHistory {
                 let run = Run(
                     id: session.id.uuidString, date: entry.date, distanceKm: km, duration: session.duration,
                     avgHeartRate: session.avgHeartRate, maxHeartRate: session.maxHeartRate,
-                    elevationGainM: session.elevationGainM, runType: session.runType, source: .logged(entry)
+                    elevationGainM: session.elevationGainM, runType: session.runType,
+                    effort: session.effort, painLevel: session.painLevel, painArea: session.painArea, source: .logged(entry)
                 )
                 // The same run logged by hand and recorded by a watch: keep the watch's
-                // numbers, but carry over the type the user gave it.
+                // numbers, but carry over the type and feel the user gave it.
                 if let index = health.firstIndex(where: { Self.isSameRun($0, run) }) {
                     let watch = health[index]
                     health[index] = Run(
                         id: watch.id, date: watch.date, distanceKm: watch.distanceKm, duration: watch.duration,
                         avgHeartRate: watch.avgHeartRate ?? run.avgHeartRate, maxHeartRate: watch.maxHeartRate ?? run.maxHeartRate,
-                        elevationGainM: watch.elevationGainM ?? run.elevationGainM, runType: run.runType, source: watch.source
+                        elevationGainM: watch.elevationGainM ?? run.elevationGainM, runType: run.runType,
+                        effort: run.effort, painLevel: run.painLevel, painArea: run.painArea, source: watch.source
                     )
                 } else {
                     logged.append(run)

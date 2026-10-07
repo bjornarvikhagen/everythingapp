@@ -11,6 +11,17 @@ struct WorkoutFields: View {
         Binding(get: { binding.wrappedValue.map(Double.init) }, set: { binding.wrappedValue = $0.map { Int($0.rounded()) } })
     }
 
+    /// RPE scale names.
+    static func effortLabel(_ rpe: Int) -> String {
+        switch rpe {
+        case ...2: "Very easy"
+        case 3...4: "Easy"
+        case 5...6: "Moderate"
+        case 7...8: "Hard"
+        case 9: "Very hard"
+        default: "All out"
+        }
+    }
 
     var body: some View {
         Section("Title") {
@@ -73,6 +84,23 @@ struct WorkoutFields: View {
                         LabeledField("Avg HR") { DecimalField(value: Self.intAsDouble($session.avgHeartRate)) }
                         LabeledField("Max HR") { DecimalField(value: Self.intAsDouble($session.maxHeartRate)) }
                         LabeledField("Climb m") { DecimalField(value: $session.elevationGainM) }
+                    }
+                    if session.activity == .run {
+                        Picker("Effort", selection: $session.effort) {
+                            Text("Not set").tag(Int?.none)
+                            ForEach(1...10, id: \.self) { Text("\($0) · \(Self.effortLabel($0))").tag(Int?.some($0)) }
+                        }
+                        Picker("Pain afterwards", selection: $session.painLevel) {
+                            Text("Not set").tag(Int?.none)
+                            Text("None").tag(Int?.some(0))
+                            ForEach(1...10, id: \.self) { Text("\($0) / 10").tag(Int?.some($0)) }
+                        }
+                        if (session.painLevel ?? 0) > 0 {
+                            TextField("Where? (e.g. left ankle)", text: Binding(
+                                get: { session.painArea ?? "" },
+                                set: { session.painArea = $0.isEmpty ? nil : $0 }
+                            ))
+                        }
                     }
                 }
                 .padding(.vertical, 4)

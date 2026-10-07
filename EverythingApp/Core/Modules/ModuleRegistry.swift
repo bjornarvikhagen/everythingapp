@@ -7,7 +7,9 @@ enum ModuleRegistry {
     static let all: [DashboardModule] = [
         // Training
         RunningModule.module,
+        PlanModule.module,
         WorkoutsModule.module,
+        ConsistencyModule.module,
         // Today
         EnergyModule.module,
         StepsModule.module,

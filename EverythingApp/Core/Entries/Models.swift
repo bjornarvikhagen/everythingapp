@@ -52,6 +52,10 @@ nonisolated struct CardioEntry: Identifiable, Hashable, Codable {
     var avgHeartRate: Int?
     var maxHeartRate: Int?
     var elevationGainM: Double?
+    /// How it felt: effort as RPE 1–10, and any pain afterwards (0–10, plus where).
+    var effort: Int?
+    var painLevel: Int?
+    var painArea: String?
 
     var paceSecondsPerKm: Double? {
         guard let distanceKm, let duration, distanceKm > 0 else { return nil }

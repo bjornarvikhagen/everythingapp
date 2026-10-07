@@ -17,10 +17,18 @@ enum TestData {
         )
     }
 
-    static func loggedRun(at date: Date, km: Double, seconds: TimeInterval?, type: RunType? = nil) -> LogEntry {
+    static func loggedRun(
+        at date: Date, km: Double, seconds: TimeInterval?, type: RunType? = nil,
+        effort: Int? = nil, pain: Int? = nil, painArea: String? = nil
+    ) -> LogEntry {
         LogEntry(date: date, payload: .workout(Workout(cardio: [
-            CardioEntry(activity: .run, distanceKm: km, duration: seconds, runType: type),
+            CardioEntry(activity: .run, distanceKm: km, duration: seconds, runType: type, effort: effort, painLevel: pain, painArea: painArea),
         ])))
+    }
+
+    /// Runs from logged entries, newest first.
+    static func runs(_ entries: [LogEntry]) -> [Run] {
+        RunHistory(entries: entries, healthRuns: []).runs
     }
 
     static func lift(_ name: String, sets: Int, reps: Int, kg: Double?, daysAgo: Int) -> LogEntry {

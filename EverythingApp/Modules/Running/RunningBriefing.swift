@@ -15,9 +15,27 @@ enum RunningBriefing {
             "- This week: \(Fmt.km(history.distance(in: RunHistory.week(offset: 0)))); last week: \(Fmt.km(history.distance(in: RunHistory.week(offset: -1))))",
             line,
         ]
+        if let feel = Fmt.feel(effort: last.effort, painLevel: last.painLevel, painArea: last.painArea) {
+            lines.append("- How the last run felt: \(feel)")
+        }
         if c.goals.weeklyRunKm > 0 {
             lines.append("- Weekly distance goal: \(c.goals.weeklyRunKm) km")
         }
+        lines += loadLines(c)
+        return lines
+    }
+
+    /// Injury guard: load ratio and pain. Luna should bring it up when it's a warning.
+    static func loadLines(_ c: BriefingContext) -> [String] {
+        let load = c.training.load(now: c.now)
+        var line = "- Training load: last 7 days \(Fmt.km(load.acuteKm)) vs usual week \(Fmt.km(load.chronicKm))"
+        if let ratio = load.ratio { line += " (ratio \(ratio.formatted(.number.precision(.fractionLength(2)))))" }
+        line += " — \(load.status.label)\(load.status.isWarning ? " (WARNING: injury risk, suggest easing off)" : "")"
+        var lines = [line]
+        for pain in load.recentPain {
+            lines.append("- Pain logged: \(pain.label) after \(Fmt.km(pain.run.distanceKm)) on \(Fmt.day(pain.run.date))")
+        }
+        if let pattern = load.pattern { lines.append("- Pain pattern: \(pattern.label)") }
         return lines
     }
 
@@ -39,12 +57,14 @@ enum RunningBriefing {
             if let type = run.runType { parts.append(type.label.lowercased()) }
             if let hr = run.avgHeartRate { parts.append("avg HR \(hr)") }
             if let up = run.elevationGainM, up >= 1 { parts.append("+\(Int(up)) m") }
+            if let feel = Fmt.feel(effort: run.effort, painLevel: run.painLevel, painArea: run.painArea) { parts.append(feel) }
             let records = run.records.isEmpty ? "" : " — NEW RECORD: \(run.records.map(\.label).joined(separator: ", "))"
             lines.append("  - \(Fmt.day(run.date)): \(parts.joined(separator: ", "))\(records)")
         }
         if let predictions = history.predictions {
             lines.append("- Current race predictions: " + predictions.times.map { "\($0.race.label) \(Fmt.clock($0.time))" }.joined(separator: ", "))
         }
+        lines += loadLines(c)
         return lines
     }
 }

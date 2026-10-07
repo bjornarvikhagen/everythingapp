@@ -36,6 +36,10 @@ struct RunningCard: View {
                     Text(weekLine(thisWeek: thisWeek, lastWeek: lastWeek))
                         .font(.caption)
                         .foregroundStyle(Theme.textTertiary)
+                    let load = training.load()
+                    if load.needsAttention {
+                        LoadWarningLine(load: load)
+                    }
                     HStack(spacing: 6) {
                         Text("\(Fmt.day(last.date)) · \(Fmt.km(last.distanceKm))\(last.pace.map { " · \(Fmt.pace($0))" } ?? "")")
                             .font(.footnote)
@@ -134,6 +138,11 @@ struct RunningDetail: View {
             WeeklyBars(weeks: history.weeklyDistance(weeks: 12), showAxis: true)
                 .card()
 
+            if !history.runs.isEmpty {
+                SectionLabel(title: "Training load")
+                TrainingLoadCard(load: training.load())
+            }
+
             if !history.records.isEmpty {
                 SectionLabel(title: "Personal records")
                 VStack(spacing: 0) {
@@ -219,6 +228,10 @@ struct RunningDetail: View {
                 )
             }
 
+            Text("Training load compares the last 7 days with your average week over the last 4. Log how a run felt (\"hard, ankle sore after\") and Luna watches for pain patterns.")
+                .font(.footnote)
+                .foregroundStyle(Theme.textTertiary)
+
             Text("Records use each run's totals: a 5K record comes from runs of about 5 km (4.9 to 5.5 km), timed at exactly 5 km.")
                 .font(.footnote)
                 .foregroundStyle(Theme.textTertiary)
@@ -268,6 +281,7 @@ private struct RunRow: View {
         if let pace = run.pace { parts.append(Fmt.pace(pace)) }
         if let hr = run.avgHeartRate { parts.append("avg \(hr) bpm") }
         if let up = run.elevationGainM, up >= 1 { parts.append("↑ \(Int(up)) m") }
+        if let feel = Fmt.feel(effort: run.effort, painLevel: run.painLevel, painArea: run.painArea) { parts.append(feel) }
         switch run.source {
         case .health(let app): parts.append(app)
         case .logged: parts.append("Logged")

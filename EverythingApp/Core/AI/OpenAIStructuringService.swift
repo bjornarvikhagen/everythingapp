@@ -50,7 +50,11 @@ struct OpenAIStructuringService: StructuringService {
     sentence case, e.g. "Lat pulldowns". For runs, also capture run_type (easy, long, tempo, \
     intervals, race, recovery) when the text says or clearly implies it ("easy jog", "parkrun" \
     = race, "4x1km" = intervals), average and max heart rate in bpm, and elevation gain in \
-    metres; null when not mentioned. "10k in 48:30" means 10 km in 48.5 minutes.
+    metres; null when not mentioned. "10k in 48:30" means 10 km in 48.5 minutes. Also \
+    capture how a run felt: effort as RPE 1–10 ("easy" ≈ 3, "hard" ≈ 7, "all out" = 10) and \
+    pain_level 0–10 with pain_area (short, like "left ankle") when the text mentions pain, \
+    niggles or soreness ("small ankle pain" ≈ 2, "could barely walk after" ≈ 7). Use null \
+    when not mentioned; "no pain" is pain_level 0.
     - meal: food or drink eaten. One entry per meal; each food is an item. Estimate kcal and \
     protein/carbs/fat in grams for realistic portions when not given. quantity is short, like \
     "2", "200 g" or "1 bowl", or null when not stated. Title is the meal name \
@@ -97,6 +101,9 @@ struct OpenAIStructuringService: StructuringService {
             "avg_heart_rate": ["type": ["integer", "null"]],
             "max_heart_rate": ["type": ["integer", "null"]],
             "elevation_gain_m": nullableNumber,
+            "effort": ["type": ["integer", "null"]],
+            "pain_level": ["type": ["integer", "null"]],
+            "pain_area": nullableString,
         ])
         let food = object([
             "name": ["type": "string"],
@@ -138,6 +145,9 @@ private struct StructuredReply: Decodable {
             let avg_heart_rate: Int?
             let max_heart_rate: Int?
             let elevation_gain_m: Double?
+            let effort: Int?
+            let pain_level: Int?
+            let pain_area: String?
         }
         struct Food: Decodable {
             let name: String
@@ -173,7 +183,10 @@ private struct StructuredReply: Decodable {
                             runType: $0.run_type.flatMap(RunType.init(rawValue:)),
                             avgHeartRate: $0.avg_heart_rate,
                             maxHeartRate: $0.max_heart_rate,
-                            elevationGainM: $0.elevation_gain_m
+                            elevationGainM: $0.elevation_gain_m,
+                            effort: $0.effort.map { min(max($0, 1), 10) },
+                            painLevel: $0.pain_level.map { min(max($0, 0), 10) },
+                            painArea: $0.pain_area
                         )
                     }
                 )

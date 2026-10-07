@@ -162,7 +162,7 @@ struct WorkoutSummaryView: View {
         return parts.joined(separator: " · ")
     }
 
-    /// "Tempo · 4:48 /km · avg 158 bpm · ↑ 85 m"
+    /// "Tempo · 4:48 /km · avg 158 bpm · ↑ 85 m · RPE 6"
     static func details(_ session: CardioEntry) -> String {
         var parts: [String] = []
         if let type = session.runType { parts.append(type.label) }
@@ -170,6 +170,7 @@ struct WorkoutSummaryView: View {
         if let hr = session.avgHeartRate { parts.append("avg \(hr) bpm") }
         if let max = session.maxHeartRate { parts.append("max \(max)") }
         if let up = session.elevationGainM { parts.append("↑ \(Int(up)) m") }
+        if let feel = Fmt.feel(effort: session.effort, painLevel: session.painLevel, painArea: session.painArea) { parts.append(feel) }
         return parts.joined(separator: " · ")
     }
 }

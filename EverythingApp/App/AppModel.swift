@@ -14,6 +14,7 @@ final class AppModel {
     let goals: GoalsStore
     let luna: LunaStore
     let reviews: WeeklyReviewStore
+    let plan: TrainingPlanStore
 
     /// While a full refresh runs, entry reloads don't trigger their own Luna refresh.
     @ObservationIgnored private var isRefreshing = false
@@ -27,7 +28,8 @@ final class AppModel {
         profile: ProfileStore = ProfileStore(),
         goals: GoalsStore = GoalsStore(),
         luna: LunaStore = LunaStore(),
-        reviews: WeeklyReviewStore = WeeklyReviewStore()
+        reviews: WeeklyReviewStore = WeeklyReviewStore(),
+        plan: TrainingPlanStore = TrainingPlanStore()
     ) {
         self.layout = layout
         self.entries = entries
@@ -39,6 +41,7 @@ final class AppModel {
         self.goals = goals
         self.luna = luna
         self.reviews = reviews
+        self.plan = plan
 
         rebuildTraining()
         entries.onChange = { [weak self] in self?.entriesChanged() }
@@ -53,7 +56,8 @@ final class AppModel {
             health: health,
             portfolio: portfolio.snapshot,
             estimator: profile.estimator(using: entries),
-            goals: goals.goals
+            goals: goals.goals,
+            plan: plan.plan
         )
     }
 
@@ -77,6 +81,17 @@ final class AppModel {
 
     func refreshWeeklyReview(force: Bool = false) async {
         await reviews.refreshIfNeeded(context: briefingContext(), force: force)
+    }
+
+    /// Luna writes a plan for `goal`. Returns false if it failed (see `plan.errorMessage`).
+    func buildPlan(goal: TrainingPlan.Goal) async -> Bool {
+        let built = await plan.build(goal: goal, context: briefingContext())
+        if built { await refreshLuna(force: true) }
+        return built
+    }
+
+    func adjustPlan(request: String = "") async -> Bool {
+        await plan.adjust(context: briefingContext(), request: request)
     }
 
     private func rebuildTraining() {
@@ -106,5 +121,6 @@ extension View {
             .environment(app.goals)
             .environment(app.luna)
             .environment(app.reviews)
+            .environment(app.plan)
     }
 }

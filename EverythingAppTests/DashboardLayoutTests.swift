@@ -33,8 +33,10 @@ struct DashboardLayoutTests {
     @Test func reorderingWithinASectionLeavesOthersAlone() {
         let layout = DashboardLayout(defaults: TestData.defaults())
         let todayBefore = layout.modules(in: .today).map(\.id)
+        var expected = layout.modules(in: .training).map(\.id)
+        expected.swapAt(0, 1)
         layout.move(in: .training, fromOffsets: IndexSet(integer: 1), toOffset: 0)
-        #expect(layout.modules(in: .training).map(\.id) == ["workouts", "running"])
+        #expect(layout.modules(in: .training).map(\.id) == expected)
         #expect(layout.modules(in: .today).map(\.id) == todayBefore)
     }
 

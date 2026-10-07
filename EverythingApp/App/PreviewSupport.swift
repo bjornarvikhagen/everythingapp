@@ -27,7 +27,8 @@ extension AppModel {
                 summary: "Three sessions, up from two, and seated rows climbed 4 kg.",
                 highlights: ["3 sessions, up from 2", "Seated rows PR: 38 kg"],
                 createdAt: .now
-            ))
+            )),
+            plan: TrainingPlanStore(preview: nil)
         )
     }
 }

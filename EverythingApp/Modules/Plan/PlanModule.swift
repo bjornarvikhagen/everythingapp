@@ -55,7 +55,7 @@ struct PlanCard: View {
             let statuses = plan.statuses(runs: training.runs.runs)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    if let next = plan.nextSession() {
+                    if let next = plan.nextSession(runs: training.runs.runs) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(nextLabel(next, status: statuses[next.id]))
                                 .font(.caption)
@@ -88,9 +88,10 @@ struct PlanCard: View {
         }
     }
 
+    /// "Today", "Next" (its day has passed but the week hasn't), or the day.
     private func nextLabel(_ session: TrainingPlan.Session, status: TrainingPlan.Status?) -> String {
-        if case .done = status { return "Today · done" }
-        return Calendar.current.isDateInToday(session.date) ? "Today" : Fmt.day(session.date)
+        if Calendar.current.isDateInToday(session.date) { return "Today" }
+        return session.date < Calendar.current.startOfDay(for: .now) ? "Next · any day this week" : Fmt.day(session.date)
     }
 }
 
@@ -154,7 +155,7 @@ struct PlanDetail: View {
                     .disabled(!store.isEnabled)
             }
 
-            Text("Plans follow the usual rules: about 10 % more distance a week at most, a cutback week every 3–4 weeks, mostly easy running, and a taper before race day. Sessions tick off when a run is logged that day or a day either side.")
+            Text("Plans follow the usual rules: about 10 % more distance a week at most, a cutback week every 3–4 weeks, mostly easy running, and a taper before race day. Runs tick sessions off in order, whatever the day; a session only counts as missed once its week is over. Run well past a session and Luna reworks the plan around it.")
                 .font(.footnote)
                 .foregroundStyle(Theme.textTertiary)
         }
@@ -245,7 +246,7 @@ struct PlanDetail: View {
         if !earlier.isEmpty {
             DisclosureGroup(isExpanded: $showEarlierWeeks) {
                 VStack(spacing: Theme.spacing) {
-                    ForEach(earlier) { WeekCard(week: $0, number: number(of: $0, in: plan), statuses: statuses) }
+                    ForEach(earlier) { WeekCard(week: $0, number: number(of: $0, in: plan), statuses: statuses, ranKm: plan.runKm(in: $0, runs: training.runs.runs)) }
                 }
                 .padding(.top, 8)
             } label: {
@@ -254,7 +255,7 @@ struct PlanDetail: View {
             .tint(Theme.textTertiary)
         }
         ForEach(current) { week in
-            WeekCard(week: week, number: number(of: week, in: plan), statuses: statuses, isCurrent: week.start == thisWeek)
+            WeekCard(week: week, number: number(of: week, in: plan), statuses: statuses, ranKm: plan.runKm(in: week, runs: training.runs.runs), isCurrent: week.start == thisWeek)
         }
     }
 
@@ -267,6 +268,8 @@ private struct WeekCard: View {
     let week: TrainingPlan.Week
     let number: Int
     let statuses: [TrainingPlan.Session.ID: TrainingPlan.Status]
+    /// Everything run that week, extra runs included.
+    let ranKm: Double
     var isCurrent = false
 
     var body: some View {
@@ -319,9 +322,6 @@ private struct WeekCard: View {
     }
 
     private var kmLine: String {
-        let done = week.sessions.compactMap { session -> Double? in
-            if case .done(let km) = statuses[session.id] { km } else { nil }
-        }.reduce(0, +)
-        return done > 0 ? "\(Fmt.km(done)) of \(Fmt.km(week.plannedKm))" : Fmt.km(week.plannedKm)
+        ranKm > 0 ? "\(Fmt.km(ranKm)) of \(Fmt.km(week.plannedKm))" : Fmt.km(week.plannedKm)
     }
 }

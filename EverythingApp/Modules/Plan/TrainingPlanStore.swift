@@ -55,9 +55,13 @@ final class TrainingPlanStore {
         guard let reply = await ask(prompt) else { return false }
 
         var updated = current
+        let done = Set(current.statuses(runs: context.training.runs.runs, now: context.now).compactMap { id, status in
+            if case .done = status { id } else { nil }
+        })
         updated.weeks = PlanPrompt.merge(
             kept: current.weeks,
             new: PlanPrompt.weeks(from: reply, weekStarts: starts, now: context.now),
+            done: done,
             now: context.now
         )
         updated.summary = reply.summary
@@ -150,6 +154,10 @@ enum PlanPrompt {
     they've raced before rebuilds faster than a beginner: weekly distance can rise about \
     10–15 % a week and the long run about 1–1.5 km a week. A true beginner stays near 10 % \
     and 0.5–1 km.
+    - Keep runs at lengths they already handle: the long run starts near their recent \
+    longest run (not far below it), and easy runs aren't much shorter than what they \
+    usually run. If the plan has more runs a week than they do now, let the weekly distance \
+    grow to fit the extra run rather than splitting the same distance into short runs.
     - A lighter cutback week every 3–4 weeks, and a taper before the race (1 week for \
     5K/10K, 2 for the half, 2–3 for the marathon).
 
@@ -185,6 +193,12 @@ enum PlanPrompt {
     - summary: 2–3 sentences on the plan's shape, the goal pace, and how realistic the \
     target is, in plain text.
     - note: when adjusting, one or two sentences on what changed and why; otherwise "".
+
+    Adjusting:
+    - Build on what the runner actually does. Runs tick sessions off in order whatever the \
+    day, and extra runs count. If they run longer than planned without pain and the load is \
+    reasonable, raise the coming weeks to meet them instead of pulling them back; if they \
+    keep missing sessions, ease off. If load is spiking or pain was logged, say so and hold.
     - No emoji, no markdown.
     """
 
@@ -204,7 +218,7 @@ enum PlanPrompt {
             lines.append("Week of \(LocalDateTime.describe(week.start)) — \(week.focus)")
             for session in week.sessions {
                 let status = switch statuses[session.id] {
-                case .done(let km): "done (\(Fmt.km(km)))"
+                case .done(let km): "done, ran \(Fmt.km(km))"
                 case .missed: "MISSED"
                 case .today: "today"
                 default: "planned"
@@ -260,7 +274,7 @@ enum PlanPrompt {
         var lines = ["RUNNING SO FAR"]
         let weeks = history.weeklyDistance(weeks: 8)
         lines.append("- Weekly km, oldest first: " + weeks.map { Fmt.km($0.km) }.joined(separator: ", "))
-        lines.append("- Last 7 days \(Fmt.km(load.acuteKm)); 4-week average \(Fmt.km(load.chronicKm)) a week; load: \(load.status.label)")
+        lines.append("- Last 7 days \(Fmt.km(load.acuteKm)); average week \(Fmt.km(load.chronicKm)) (over \(load.chronicWeeks) week\(load.chronicWeeks == 1 ? "" : "s") of logs); load: \(load.status.label)")
         if let longest = history.runs.filter({ $0.date > context.now.addingTimeInterval(-42 * 86_400) }).max(by: { $0.distanceKm < $1.distanceKm }) {
             lines.append("- Longest run in 6 weeks: \(Fmt.km(longest.distanceKm))")
         }
@@ -302,14 +316,16 @@ enum PlanPrompt {
         }
     }
 
-    /// Keeps past weeks and this week's sessions before today; the new weeks replace the rest.
-    static func merge(kept: [TrainingPlan.Week], new: [TrainingPlan.Week], now: Date) -> [TrainingPlan.Week] {
+    /// Keeps past weeks, and this week's sessions that are done or dated before today; the
+    /// new weeks replace the rest.
+    static func merge(kept: [TrainingPlan.Week], new: [TrainingPlan.Week], done: Set<TrainingPlan.Session.ID> = [], now: Date) -> [TrainingPlan.Week] {
         let today = TrainingCalendar.calendar.startOfDay(for: now)
         let thisWeek = TrainingCalendar.weekStart(from: now)
         var weeks = kept.filter { $0.start < thisWeek }
         for var week in new {
             if week.start == thisWeek, let old = kept.first(where: { $0.start == thisWeek }) {
-                week.sessions = old.sessions.filter { $0.date < today } + week.sessions
+                let keep = old.sessions.filter { $0.date < today || done.contains($0.id) }
+                week.sessions = (keep + week.sessions).sorted { $0.date < $1.date }
             }
             weeks.append(week)
         }

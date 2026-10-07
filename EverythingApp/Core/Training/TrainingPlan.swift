@@ -68,42 +68,79 @@ struct TrainingPlan: Codable, Equatable {
 
     var isFinished: Bool { daysToRace() < 0 }
 
-    /// Today's session, or the next one.
-    func nextSession(now: Date = .now) -> Session? {
-        let today = TrainingCalendar.calendar.startOfDay(for: now)
-        return sessions.filter { $0.date >= today }.min { $0.date < $1.date }
+    /// A logged run and the session it ticked off; nil when it was an extra run.
+    struct Match {
+        let run: Run
+        let session: Session?
     }
 
-    /// Ticks sessions off against actual runs. A run counts for a session on the same day,
-    /// or a day either side when that day has no session of its own (moved a run by a day).
+    /// Runs tick sessions off in order within each plan week, whatever the day: the week's
+    /// first run counts for its first session, the second for the second, and so on. Runs
+    /// beyond the week's sessions are extras. Runs from before the plan existed don't count.
+    func matches(runs: [Run], now: Date = .now) -> [Match] {
+        let calendar = TrainingCalendar.calendar
+        let since = calendar.startOfDay(for: createdAt)
+        let counted = runs.filter { $0.date >= since && $0.date <= now }.sorted { $0.date < $1.date }
+        var result: [Match] = []
+        for week in weeks {
+            let end = calendar.date(byAdding: .weekOfYear, value: 1, to: week.start)!
+            let weekRuns = counted.filter { $0.date >= week.start && $0.date < end }
+            let sessions = week.sessions.sorted { $0.date < $1.date }
+            for (index, run) in weekRuns.enumerated() {
+                result.append(Match(run: run, session: index < sessions.count ? sessions[index] : nil))
+            }
+        }
+        return result
+    }
+
+    /// Done sessions carry the distance actually run. Sessions not done yet stay open until
+    /// their week is over; only then do they count as missed.
     func statuses(runs: [Run], now: Date = .now) -> [Session.ID: Status] {
         let calendar = TrainingCalendar.calendar
         let today = calendar.startOfDay(for: now)
-        let sessionDays = Set(sessions.map { calendar.startOfDay(for: $0.date) })
-        var unused = runs.filter { $0.date >= (weeks.first?.start ?? .distantFuture) && $0.date <= now }
         var result: [Session.ID: Status] = [:]
-
-        // Same-day matches first, then neighbouring days.
-        for pass in 0..<2 {
-            for session in sessions where result[session.id] == nil {
+        for match in matches(runs: runs, now: now) {
+            if let session = match.session { result[session.id] = .done(km: match.run.distanceKm) }
+        }
+        for week in weeks {
+            let end = calendar.date(byAdding: .weekOfYear, value: 1, to: week.start)!
+            for session in week.sessions where result[session.id] == nil {
                 let day = calendar.startOfDay(for: session.date)
-                let candidates = unused.indices.filter { index in
-                    let runDay = calendar.startOfDay(for: unused[index].date)
-                    let gap = abs(calendar.dateComponents([.day], from: day, to: runDay).day ?? 99)
-                    return pass == 0 ? gap == 0 : gap == 1 && !sessionDays.contains(runDay)
-                }
-                if let best = candidates.max(by: { unused[$0].distanceKm < unused[$1].distanceKm }) {
-                    result[session.id] = .done(km: unused[best].distanceKm)
-                    unused.remove(at: best)
-                }
+                result[session.id] = end <= today ? .missed : day == today ? .today : .upcoming
             }
         }
-
-        for session in sessions where result[session.id] == nil {
-            let day = calendar.startOfDay(for: session.date)
-            result[session.id] = day < today ? .missed : day == today ? .today : .upcoming
-        }
         return result
+    }
+
+    /// The session to do next: the first open one this week (even if its day has passed),
+    /// otherwise the first one after this week.
+    func nextSession(runs: [Run], now: Date = .now) -> Session? {
+        let statuses = statuses(runs: runs, now: now)
+        let thisWeek = TrainingCalendar.weekStart(from: now)
+        return sessions
+            .filter { $0.date >= thisWeek && (statuses[$0.id] == .today || statuses[$0.id] == .upcoming) }
+            .min { $0.date < $1.date }
+    }
+
+    /// Distance run in a plan week, extras included.
+    func runKm(in week: Week, runs: [Run], now: Date = .now) -> Double {
+        let end = TrainingCalendar.calendar.date(byAdding: .weekOfYear, value: 1, to: week.start)!
+        return matches(runs: runs, now: now).filter { $0.run.date >= week.start && $0.run.date < end }.map(\.run.distanceKm).reduce(0, +)
+    }
+
+    /// A run since the plan was last written that went well past it: noticeably longer
+    /// than its session, or a sizeable extra run. Worth rewriting the plan around.
+    func overshoot(runs: [Run], now: Date = .now) -> (ran: Double, planned: Double?)? {
+        let since = revisedAt ?? createdAt
+        for match in matches(runs: runs, now: now).reversed() where match.run.date > since {
+            let ran = match.run.distanceKm
+            if let session = match.session {
+                if ran >= session.distanceKm * 1.3 && ran - session.distanceKm >= 1.5 { return (ran, session.distanceKm) }
+            } else if ran >= 3 {
+                return (ran, nil)
+            }
+        }
+        return nil
     }
 
     /// Sessions missed since the plan was last written or adjusted.

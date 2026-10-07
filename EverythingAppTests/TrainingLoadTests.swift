@@ -80,4 +80,14 @@ struct TrainingLoadTests {
         let entry = try JSONDecoder().decode(CardioEntry.self, from: Data(json.utf8))
         #expect(entry.effort == nil && entry.painLevel == nil)
     }
+
+    @Test func usualWeekOnlyAveragesTheWeeksThereAreLogsFor() {
+        // Two runs, both within the last two calendar weeks at most.
+        let load = TrainingLoad(runs: TestData.runs([
+            TestData.loggedRun(at: TestData.evening(daysAgo: 2), km: 8, seconds: 3600),
+            TestData.loggedRun(at: TestData.evening(daysAgo: 9), km: 8, seconds: 3600),
+        ]))
+        #expect((2...3).contains(load.chronicWeeks))
+        #expect(load.chronicKm > 5)  // not 16 km / 4
+    }
 }

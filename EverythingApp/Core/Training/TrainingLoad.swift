@@ -50,8 +50,11 @@ struct TrainingLoad {
 
     /// Distance in the last 7 days.
     let acuteKm: Double
-    /// Average weekly distance over the last 28 days.
+    /// Average weekly distance over the last 28 days, or over the weeks there is history
+    /// for when that's less (9 days of logs are not a 4-week average).
     let chronicKm: Double
+    /// How many weeks `chronicKm` averages over (1–4).
+    let chronicWeeks: Int
     let status: Status
     /// Pain logged in the last 14 days, newest first.
     let recentPain: [PainReport]
@@ -66,9 +69,14 @@ struct TrainingLoad {
         let monthAgo = now.addingTimeInterval(-28 * day)
 
         acuteKm = runs.filter { $0.date > weekAgo && $0.date <= now }.map(\.distanceKm).reduce(0, +)
-        chronicKm = runs.filter { $0.date > monthAgo && $0.date <= now }.map(\.distanceKm).reduce(0, +) / 4
-
         let oldest = runs.map(\.date).min()
+        let calendar = TrainingCalendar.calendar
+        let weeksOfHistory = oldest.map {
+            (calendar.dateComponents([.weekOfYear], from: TrainingCalendar.weekStart(from: $0), to: TrainingCalendar.weekStart(from: now)).weekOfYear ?? 0) + 1
+        } ?? 1
+        chronicWeeks = min(max(weeksOfHistory, 1), 4)
+        chronicKm = runs.filter { $0.date > monthAgo && $0.date <= now }.map(\.distanceKm).reduce(0, +) / Double(chronicWeeks)
+
         if oldest.map({ now.timeIntervalSince($0) < 21 * day }) ?? true || chronicKm == 0 {
             status = .building
         } else {

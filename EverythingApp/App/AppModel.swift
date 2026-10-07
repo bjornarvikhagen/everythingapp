@@ -101,8 +101,20 @@ final class AppModel {
     /// Something was logged, edited or deleted.
     private func entriesChanged() {
         rebuildTraining()
+        Task { await adjustPlanIfOvershot() }
         guard !isRefreshing else { return }
         Task { await refreshLuna() }
+    }
+
+    /// Ran well past the plan (a much longer run, or a sizeable extra one): Luna reworks
+    /// the coming weeks around it. Only runs after the last rewrite count, so each run
+    /// triggers this at most once.
+    private func adjustPlanIfOvershot() async {
+        guard let current = plan.plan, !current.isFinished, !plan.isWriting,
+              let overshoot = current.overshoot(runs: training.runs.runs) else { return }
+        let what = overshoot.planned.map { "\(Fmt.km(overshoot.ran)) where \(Fmt.km($0)) was planned" }
+            ?? "an extra \(Fmt.km(overshoot.ran)) that wasn't in the plan"
+        _ = await adjustPlan(request: "I just ran \(what). Rework the plan from here so it builds on what I'm actually doing.")
     }
 }
 

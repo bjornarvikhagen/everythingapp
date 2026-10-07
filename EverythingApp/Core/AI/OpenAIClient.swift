@@ -4,7 +4,7 @@ import Foundation
 /// system + user message and gets back JSON matching a strict schema.
 struct OpenAIClient {
     let apiKey: String
-    var model = "gpt-6-luna"
+    var model = "gpt-6.1-sol"
     var session: URLSession = .shared
 
     /// Reads `OpenAIAPIKey` / `OpenAIModel` from Info.plist, which the build fills in

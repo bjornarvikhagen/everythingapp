@@ -44,7 +44,7 @@ struct EnergyCard: View {
         let isToday = Calendar.current.isDateInToday(day)
         VStack(alignment: .leading, spacing: 12) {
             if let estimator = profile.estimator(using: store) {
-                let today = estimator.day(day, entries: store.entries, steps: health.steps(on: day), measured: health.measuredEnergy(on: day))
+                let today = estimator.day(day, entries: store.entries, steps: health.steps(on: day), stepsDuring: health.steps(during:), measured: health.measuredEnergy(on: day))
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         BigValue(text: "\(Fmt.number(Int(today.burned))) kcal", size: 26)
@@ -214,8 +214,8 @@ struct EnergyDetail: View {
                 Text("""
                 Days with Apple Watch data use its measured resting and active energy. Other days are \
                 estimates: resting \(Fmt.number(Int(estimator.bmr))) kcal/day (Mifflin–St Jeor, \(Fmt.kg(estimator.weightKg))), \
-                training from activity METs, steps from Apple Health; logged runs and walks aren't \
-                counted again as steps.
+                training from activity METs, steps from Apple Health. Steps your phone counted during \
+                a logged run or walk aren't counted twice.
                 """)
                 .font(.footnote)
                 .foregroundStyle(Theme.textTertiary)
@@ -231,7 +231,7 @@ struct EnergyDetail: View {
         // Entries are newest first: only the last week's are needed, not the whole log.
         let recent = Array(store.entries.prefix { $0.date >= days[0] })
         return days.map { day in
-            estimator.day(day, entries: recent, steps: health.steps(on: day), measured: health.measuredEnergy(on: day))
+            estimator.day(day, entries: recent, steps: health.steps(on: day), stepsDuring: health.steps(during:), measured: health.measuredEnergy(on: day))
         }
     }
 }

@@ -22,7 +22,7 @@ enum EnergyBriefing {
             lines.append("- Calories burned: profile not set up, so no estimates.")
             return lines
         }
-        let today = estimator.day(c.now, entries: c.entries, steps: c.steps?.today, measured: c.health.measuredEnergy(on: c.now))
+        let today = estimator.day(c.now, entries: c.entries, steps: c.steps?.today, stepsDuring: c.health.steps(during:), measured: c.health.measuredEnergy(on: c.now))
         let balance = today.balance < 0 ? "\(Int(-today.balance)) kcal deficit" : "\(Int(today.balance)) kcal surplus"
         lines.append(today.isMeasured
             ? "- Burned so far today (Apple Watch): \(Int(today.burned)) kcal (resting \(Int(today.resting)), active \(Int(today.active)))"
@@ -47,7 +47,7 @@ enum EnergyBriefing {
         var burned = 0.0, measured = 0
         for day in mealDays {
             if let estimator = c.estimator {
-                let energy = estimator.day(day, entries: c.entries, steps: stepsByDay[day], measured: c.health.measuredEnergy(on: day))
+                let energy = estimator.day(day, entries: c.entries, steps: stepsByDay[day], stepsDuring: c.health.steps(during:), measured: c.health.measuredEnergy(on: day))
                 burned += energy.burned
                 if energy.isMeasured { measured += 1 }
             }

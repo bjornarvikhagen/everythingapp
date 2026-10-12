@@ -37,7 +37,7 @@ enum TrainingBriefing {
                 if let pace = session.paceSecondsPerKm { text += " (\(Fmt.pace(pace)))" }
                 return text
             }
-            let kcal = c.estimator.map { " (about \(Int($0.estimate(workout).kcal)) kcal)" } ?? ""
+            let kcal = c.estimator.map { " (about \(Int($0.estimate(workout).kcal)) active kcal)" } ?? ""
             lines.append("  - \(LocalDateTime.describe(date)) \"\(workout.title ?? "Workout")\"\(kcal): \(parts.joined(separator: "; "))")
         }
         return lines

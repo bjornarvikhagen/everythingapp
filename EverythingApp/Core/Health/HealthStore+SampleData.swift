@@ -60,6 +60,11 @@ extension HealthStore {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         var samples: [HKSample] = []
+        // Energy only counts as measured when it comes from a Watch.
+        let watch = HKDevice(
+            name: "Apple Watch", manufacturer: "Apple Inc.", model: Self.watchModel, hardwareVersion: nil,
+            firmwareVersion: nil, softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil
+        )
 
         for offset in 0..<7 {
             let day = calendar.date(byAdding: .day, value: -offset, to: today)!
@@ -78,19 +83,19 @@ extension HealthStore {
                 ))
             }
 
-            // Watch-style energy: resting spread over the day so far, plus an active block.
+            // Watch energy: resting spread over the day so far, plus an active block.
             let dayEnd = min(day.addingTimeInterval(86_400), .now)
             if dayEnd > day {
                 let fraction = dayEnd.timeIntervalSince(day) / 86_400
                 samples.append(HKQuantitySample(
                     type: basalType,
                     quantity: HKQuantity(unit: .kilocalorie(), doubleValue: 1_750 * fraction),
-                    start: day, end: dayEnd
+                    start: day, end: dayEnd, device: watch, metadata: nil
                 ))
                 samples.append(HKQuantitySample(
                     type: activeType,
                     quantity: HKQuantity(unit: .kilocalorie(), doubleValue: Double.random(in: 350...900) * fraction),
-                    start: day, end: dayEnd
+                    start: day, end: dayEnd, device: watch, metadata: nil
                 ))
             }
 

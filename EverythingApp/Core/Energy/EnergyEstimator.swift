@@ -40,7 +40,8 @@ nonisolated struct EnergyEstimator {
     // MARK: Workouts
 
     struct WorkoutEstimate {
-        /// Total energy during the session, resting included (what a watch would show).
+        /// Active energy: on top of what resting would have burned in those minutes, like
+        /// a watch's active calories. The day's resting energy covers the rest.
         var kcal: Double
         var minutes: Double
     }
@@ -66,13 +67,7 @@ nonisolated struct EnergyEstimator {
             minutes += hours * 60
             kcal += profile.met(kmh) * weightKg * hours
         }
-        return WorkoutEstimate(kcal: kcal, minutes: minutes)
-    }
-
-    /// Energy on top of resting, so daily totals don't count those minutes twice.
-    func activeKcal(_ workout: Workout) -> Double {
-        let estimate = estimate(workout)
-        return max(estimate.kcal - bmr / 1440 * estimate.minutes, 0)
+        return WorkoutEstimate(kcal: max(kcal - bmr / 1440 * minutes, 0), minutes: minutes)
     }
 
     /// Distance covered on foot. Excluded from steps so a logged run isn't counted twice.
@@ -81,6 +76,23 @@ nonisolated struct EnergyEstimator {
             .filter(\.activity.isOnFoot)
             .compactMap(\.distanceKm)
             .reduce(0, +)
+    }
+
+    /// The part of a logged run or walk the phone also counted as steps. That depends on
+    /// whether it was carried (pocket, or on the treadmill console), so this looks at the
+    /// steps recorded around the time it was logged, capped at its distance. Without that
+    /// detail, assumes the phone was carried.
+    private func onFootKmInSteps(_ entry: LogEntry, _ workout: Workout, stepsDuring: ((DateInterval) -> Int?)?) -> Double {
+        let km = Self.onFootKm(workout)
+        guard km > 0 else { return 0 }
+        // The logged time can be the start or the end, so look both ways, plus some slack.
+        let seconds = workout.cardio
+            .filter(\.activity.isOnFoot)
+            .map { $0.duration ?? ($0.distanceKm ?? 0) / Self.cardioProfile($0.activity).typicalKmh * 3600 }
+            .reduce(0, +) + 20 * 60
+        let window = DateInterval(start: entry.date.addingTimeInterval(-seconds), end: entry.date.addingTimeInterval(seconds))
+        guard let steps = stepsDuring?(window) else { return km }
+        return min(Double(steps) * strideMeters / 1000, km)
     }
 
     private struct CardioProfile {
@@ -105,6 +117,7 @@ nonisolated struct EnergyEstimator {
         var date: Date
         var resting: Double
         var steps: Double
+        /// Workouts' active energy, matching what each shows in the log.
         var training: Double
         var eaten: Int
         /// Active energy measured by Apple Watch. When present it replaces the steps +
@@ -120,32 +133,39 @@ nonisolated struct EnergyEstimator {
     }
 
     /// Energy for one day. Uses Apple Watch measurements when given; otherwise estimates,
-    /// where today's resting energy only counts the hours elapsed so far.
-    func day(_ date: Date, entries: [LogEntry], steps: Int?, measured: MeasuredEnergy? = nil, now: Date = .now) -> DayEnergy {
+    /// where today's resting energy only counts the hours elapsed so far. `stepsDuring`
+    /// gives the steps recorded in a stretch of time, to tell whether a logged run is
+    /// already in the step count.
+    func day(
+        _ date: Date, entries: [LogEntry], steps: Int?, stepsDuring: ((DateInterval) -> Int?)? = nil,
+        measured: MeasuredEnergy? = nil, now: Date = .now
+    ) -> DayEnergy {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: date)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
         let sameDay = entries.filter { $0.date >= start && $0.date < end }
 
         var workouts: [Workout] = []
+        var footKm = 0.0
         var eaten = 0
         for entry in sameDay {
             switch entry.payload {
-            case .workout(let workout): workouts.append(workout)
+            case .workout(let workout):
+                workouts.append(workout)
+                footKm += onFootKmInSteps(entry, workout, stepsDuring: stepsDuring)
             case .meal(let meal): eaten += meal.kcal
             default: break
             }
         }
 
         let elapsed = calendar.isDate(date, inSameDayAs: now) ? min(now.timeIntervalSince(start) / 86_400, 1) : 1
-        let footKm = workouts.map(Self.onFootKm).reduce(0, +)
         let walkedKm = max(Double(steps ?? 0) * strideMeters / 1000 - footKm, 0)
 
         return DayEnergy(
             date: start,
             resting: measured?.basal ?? bmr * elapsed,
             steps: 0.5 * weightKg * walkedKm,
-            training: workouts.map(activeKcal).reduce(0, +),
+            training: workouts.map { estimate($0).kcal }.reduce(0, +),
             eaten: eaten,
             measuredActive: measured?.active
         )

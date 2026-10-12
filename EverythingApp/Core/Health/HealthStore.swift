@@ -10,8 +10,8 @@ struct DailySteps: Identifiable {
 
 struct StepsSummary {
     var today: Int
-    /// Last 14 days including today, oldest first: enough for the weekly review, which
-    /// looks back at the whole previous week.
+    /// From the start of the Health history (at least 14 days, so the weekly review sees
+    /// the whole previous week) through today, oldest first.
     var history: [DailySteps]
 
     /// Last 7 days including today, oldest first.
@@ -20,7 +20,7 @@ struct StepsSummary {
     var average: Int { days.isEmpty ? 0 : days.reduce(0) { $0 + $1.count } / days.count }
 }
 
-/// Energy Health measured on a day (from Apple Watch). Basal is resting energy.
+/// Energy an Apple Watch measured on a day. Basal is resting energy.
 struct MeasuredEnergy {
     var active: Double
     var basal: Double
@@ -76,12 +76,33 @@ final class HealthStore {
 
     private(set) var status: Status
     private(set) var steps: StepsSummary?
+    /// Steps per 15 minutes over the same history, oldest first, empty blocks left out:
+    /// finds whether the phone was carried on a logged run.
+    private(set) var stepBins: [(date: Date, value: Double)] = []
     private(set) var sleep: SleepSummary?
-    /// Measured energy per day (start of day), last 14 days. Only days with a resting
-    /// (basal) reading are included, which in practice means an Apple Watch was worn.
+    /// Apple Watch energy per day (start of day) over the same history. Only days with a
+    /// resting (basal) reading from a Watch are included.
     private(set) var energy: [Date: MeasuredEnergy] = [:]
     /// Running workouts from the last year, newest first.
     private(set) var runs: [HealthRun] = []
+
+    /// Where the steps, step blocks and energy above begin.
+    private(set) var historyStart: Date?
+    /// The oldest logged entry, set by the app model: the history reaches back to it (up
+    /// to a year), so every logged day keeps its step and run calories.
+    @ObservationIgnored var oldestEntry: Date?
+
+    /// Two weeks, or back to the oldest entry, at most a year.
+    private var wantedStart: Date {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let twoWeeks = calendar.date(byAdding: .day, value: -13, to: today)!
+        let yearAgo = calendar.date(byAdding: .year, value: -1, to: today)!
+        return max(min(oldestEntry.map { calendar.startOfDay(for: $0) } ?? twoWeeks, twoWeeks), yearAgo)
+    }
+
+    /// A back-dated entry reaches before the loaded history.
+    var isHistoryShort: Bool { historyStart.map { wantedStart < $0 } ?? false }
 
     /// Called after each successful load.
     @ObservationIgnored var onChange: (() -> Void)?
@@ -91,6 +112,9 @@ final class HealthStore {
     /// Remembers that the user connected Health, so newly added data types can be
     /// requested automatically instead of dropping the cards back to "connect".
     @ObservationIgnored private let connectedKey = "health.connected"
+
+    /// `HKDevice.model` on samples an Apple Watch recorded.
+    static let watchModel = "Watch"
 
     static let readTypes: Set<HKObjectType> = [
         HKQuantityType(.stepCount),
@@ -150,11 +174,16 @@ final class HealthStore {
     // HealthKit never reveals whether read access was denied; denied types just return
     // no samples, so the UI shows zero steps / no sleep in that case.
     private func load() async throws {
-        async let steps = fetchSteps()
+        let start = wantedStart
+        async let steps = fetchSteps(from: start)
+        async let stepBins = sums(.stepCount, unit: .count(), from: start, every: DateComponents(minute: 15))
         async let sleep = fetchSleep()
-        async let energy = fetchEnergy()
+        async let energy = fetchEnergy(from: start)
         async let runs = fetchRuns()
-        (self.steps, self.sleep, self.energy, self.runs) = try await (steps, sleep, energy, runs)
+        let bins: [(date: Date, value: Double)]
+        (self.steps, bins, self.sleep, self.energy, self.runs) = try await (steps, stepBins, sleep, energy, runs)
+        self.stepBins = bins.filter { $0.value > 0 }
+        historyStart = start
         status = .connected
         onChange?()
     }
@@ -171,42 +200,61 @@ final class HealthStore {
         return steps.history.first { calendar.isDate($0.date, inSameDayAs: day) }?.count
     }
 
+    /// Steps in 15-minute blocks starting inside the interval; nil without Health or
+    /// before the history starts.
+    func steps(during interval: DateInterval) -> Int? {
+        guard let historyStart, interval.start >= historyStart else { return nil }
+        // Binary search for the first block in the interval: the history can be a year long.
+        var low = 0, high = stepBins.count
+        while low < high {
+            let mid = (low + high) / 2
+            if stepBins[mid].date < interval.start { low = mid + 1 } else { high = mid }
+        }
+        return Int(stepBins[low...].prefix { $0.date < interval.end }.reduce(0) { $0 + $1.value })
+    }
+
     // MARK: - Queries
 
-    /// Daily sums for the last 14 days (today included), oldest first.
-    private func dailySums(_ type: HKQuantityTypeIdentifier, unit: HKUnit) async throws -> [(date: Date, value: Double)] {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let start = calendar.date(byAdding: .day, value: -13, to: today)!
+    /// Sums per interval (a day unless given) from `start` through now, oldest first.
+    /// `only` narrows the samples further, e.g. to one kind of device.
+    private func sums(
+        _ type: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date,
+        every interval: DateComponents = DateComponents(day: 1), only: NSPredicate? = nil
+    ) async throws -> [(date: Date, value: Double)] {
+        let today = Calendar.current.startOfDay(for: .now)
+        let range = HKQuery.predicateForSamples(withStart: start, end: nil)
 
         let descriptor = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(
                 type: HKQuantityType(type),
-                predicate: HKQuery.predicateForSamples(withStart: start, end: nil)
+                predicate: only.map { NSCompoundPredicate(andPredicateWithSubpredicates: [range, $0]) } ?? range
             ),
             options: .cumulativeSum,
             anchorDate: today,
-            intervalComponents: DateComponents(day: 1)
+            intervalComponents: interval
         )
         let collection = try await descriptor.result(for: store)
 
-        var days: [(date: Date, value: Double)] = []
+        var result: [(date: Date, value: Double)] = []
         collection.enumerateStatistics(from: start, to: .now) { statistics, _ in
-            days.append((statistics.startDate, statistics.sumQuantity()?.doubleValue(for: unit) ?? 0))
+            result.append((statistics.startDate, statistics.sumQuantity()?.doubleValue(for: unit) ?? 0))
         }
-        return days
+        return result
     }
 
-    private func fetchSteps() async throws -> StepsSummary {
-        let days = try await dailySums(.stepCount, unit: .count())
+    private func fetchSteps(from start: Date) async throws -> StepsSummary {
+        let days = try await sums(.stepCount, unit: .count(), from: start)
             .map { DailySteps(date: $0.date, count: Int($0.value)) }
         let todayCount = days.last { Calendar.current.isDateInToday($0.date) }?.count ?? 0
         return StepsSummary(today: todayCount, history: days)
     }
 
-    private func fetchEnergy() async throws -> [Date: MeasuredEnergy] {
-        async let activeSums = dailySums(.activeEnergyBurned, unit: .kilocalorie())
-        async let basalSums = dailySums(.basalEnergyBurned, unit: .kilocalorie())
+    /// Only the Watch's own samples: an iPhone also writes resting and active energy, but
+    /// from motion alone. It misses a gym session, so those days are better estimated.
+    private func fetchEnergy(from start: Date) async throws -> [Date: MeasuredEnergy] {
+        let watch = HKQuery.predicateForObjects(withDeviceProperty: HKDevicePropertyKeyModel, allowedValues: [Self.watchModel])
+        async let activeSums = sums(.activeEnergyBurned, unit: .kilocalorie(), from: start, only: watch)
+        async let basalSums = sums(.basalEnergyBurned, unit: .kilocalorie(), from: start, only: watch)
         let (active, basal) = try await (activeSums, basalSums)
         let activeByDay = Dictionary(active.map { ($0.date, $0.value) }, uniquingKeysWith: +)
         var result: [Date: MeasuredEnergy] = [:]

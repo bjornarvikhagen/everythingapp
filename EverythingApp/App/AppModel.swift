@@ -44,6 +44,7 @@ final class AppModel {
         self.plan = plan
 
         rebuildTraining()
+        health.oldestEntry = entries.entries.last?.date
         entries.onChange = { [weak self] in self?.entriesChanged() }
         health.onChange = { [weak self] in self?.rebuildTraining() }
     }
@@ -68,6 +69,7 @@ final class AppModel {
         isRefreshing = true
         defer { isRefreshing = false }
         entries.reload()
+        health.oldestEntry = entries.entries.last?.date
         async let healthRefresh: Void = health.refresh()
         async let portfolioRefresh: Void = portfolio.refresh()
         async let marketRefresh: Void = market.refresh()
@@ -101,6 +103,11 @@ final class AppModel {
     /// Something was logged, edited or deleted.
     private func entriesChanged() {
         rebuildTraining()
+        // Back-dated before the Health history: reach further back for its steps.
+        health.oldestEntry = entries.entries.last?.date
+        if health.isHistoryShort, !isRefreshing {
+            Task { await health.refresh() }
+        }
         Task { await adjustPlanIfOvershot() }
         guard !isRefreshing else { return }
         Task { await refreshLuna() }

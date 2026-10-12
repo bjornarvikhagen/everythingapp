@@ -171,11 +171,11 @@ struct WorkoutSummaryView: View {
         }
     }
 
-    /// "≈ 640 kcal · Volume 1 160 kg"
+    /// "≈ 640 active kcal · Volume 1 160 kg"
     private var footer: String {
         var parts: [String] = []
         if let estimator = profile.estimator(using: store) {
-            parts.append("≈ \(Fmt.number(Int(estimator.estimate(workout).kcal))) kcal")
+            parts.append("≈ \(Fmt.number(Int(estimator.estimate(workout).kcal))) active kcal")
         }
         if workout.totalVolumeKg > 0 {
             parts.append("Volume \(Fmt.kg(workout.totalVolumeKg))")

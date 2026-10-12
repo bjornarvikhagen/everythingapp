@@ -118,7 +118,7 @@ struct WorkoutShareSummary {
             }
         }
         if let estimator {
-            stats.append(Stat(label: "Energy", value: "\(Fmt.number(Int(estimator.estimate(workout).kcal))) kcal"))
+            stats.append(Stat(label: "Active", value: "\(Fmt.number(Int(estimator.estimate(workout).kcal))) kcal"))
         }
         return Array(stats.prefix(3))
     }

@@ -65,6 +65,24 @@ struct EnergyEstimatorTests {
         #expect(approximately(day.resting, man.bmr))
     }
 
+    @Test func theWorkingAddsUpToTheNumbersShown() {
+        let lift = Workout(exercises: [ExerciseEntry(name: "Chest press", sets: 3, reps: 10, weightKg: 40)],
+                           cardio: [CardioEntry(activity: .run, distanceKm: 5)])
+        let estimate = man.estimate(lift)
+        #expect(estimate.parts.map(\.name) == ["Chest press", "Run"])
+        #expect(estimate.parts[1].assumedTime)
+        #expect(approximately(estimate.kcal, estimate.parts.reduce(0) { $0 + $1.kcal } - estimate.restingKcal))
+
+        let yesterday = TestData.evening(daysAgo: 1)
+        let run = TestData.loggedRun(at: yesterday, km: 5, seconds: 1800)
+        let day = man.day(yesterday, entries: [run], steps: 8_000, stepsDuring: { _ in 300 })
+        let overlap = try? #require(day.overlaps.first)
+        #expect(overlap?.stepsSeen == 300)
+        #expect(approximately(day.walkedKm, 8_000 * man.strideMeters / 1000 - (overlap?.countedKm ?? 0)))
+        #expect(approximately(day.steps, EnergyEstimator.walkingKcalPerKgKm * 82 * day.walkedKm))
+        #expect(day.workouts.map(\.id) == [run.id])
+    }
+
     @Test func pastDaysCountTheWholeRestingBurn() {
         let day = man.day(TestData.evening(daysAgo: 2), entries: [], steps: nil)
         #expect(approximately(day.resting, man.bmr))

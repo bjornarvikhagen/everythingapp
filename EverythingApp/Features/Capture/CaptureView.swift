@@ -342,15 +342,28 @@ private struct SessionNotice: View {
     let session: LogEntry
     @Binding var separate: Bool
 
+    /// The AI named the session, so it's renamed once this joins it (`EntryStore.retitle`).
+    private var renames: Bool {
+        guard case .workout(let workout) = session.payload else { return false }
+        return workout.titleIsCustom != true
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: separate ? "square.on.square" : "plus.square.on.square")
                 .foregroundStyle(Theme.Tint.workouts)
-            Text(separate
-                 ? "Logged on its own"
-                 : "Adds to \(session.payload.title) at \(Fmt.time(session.date))")
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(separate
+                     ? "Logged on its own"
+                     : "Adds to \(session.payload.title) at \(Fmt.time(session.date))")
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                if !separate, renames {
+                    Text("Then retitled to cover the whole session")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textTertiary)
+                }
+            }
             Spacer(minLength: 8)
             Button(separate ? "Add to it" : "Keep separate") {
                 withAnimation { separate.toggle() }
@@ -360,7 +373,9 @@ private struct SessionNotice: View {
         .font(.subheadline)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .capsuleSurface()
+        // Two lines don't sit well in a capsule.
+        .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
     }
 }
 

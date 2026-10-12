@@ -211,14 +211,11 @@ struct EnergyDetail: View {
                 }
                 .card()
 
-                Text("""
-                Days with Apple Watch data use its measured resting and active energy. Other days are \
-                estimates: resting \(Fmt.number(Int(estimator.bmr))) kcal/day (Mifflin–St Jeor, \(Fmt.kg(estimator.weightKg))), \
-                training from activity METs, steps from Apple Health. Steps your phone counted during \
-                a logged run or walk aren't counted twice.
-                """)
-                .font(.footnote)
-                .foregroundStyle(Theme.textTertiary)
+                DayEnergyWorking(
+                    day: estimator.day(day, entries: store.entries, steps: health.steps(on: day),
+                                       stepsDuring: health.steps(during:), measured: health.measuredEnergy(on: day)),
+                    estimator: estimator
+                )
             }
         }
     }

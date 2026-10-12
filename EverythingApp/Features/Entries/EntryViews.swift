@@ -116,6 +116,7 @@ struct WorkoutSummaryView: View {
     @Environment(ProfileStore.self) private var profile
     @Environment(EntryStore.self) private var store
     let workout: Workout
+    @State private var showsEnergy = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -163,24 +164,41 @@ struct WorkoutSummaryView: View {
                 }
             }
 
-            if !footer.isEmpty {
-                Text(footer)
-                    .font(.caption)
-                    .foregroundStyle(Theme.textTertiary)
+            // "≈ 640 active kcal ⓘ · Volume 1 160 kg"; tap the kcal for how it was worked out.
+            let estimator = profile.estimator(using: store)
+            if estimator != nil || workout.totalVolumeKg > 0 {
+                HStack(spacing: 6) {
+                    if let estimator {
+                        Button {
+                            showsEnergy = true
+                        } label: {
+                            Label("≈ \(Fmt.number(Int(estimator.estimate(workout).kcal))) active kcal", systemImage: "info.circle")
+                                .labelStyle(TrailingIconLabelStyle())
+                        }
+                        .buttonStyle(.plain)
+                        .sheet(isPresented: $showsEnergy) {
+                            WorkoutEnergySheet(title: workout.title ?? "Workout", workout: workout, estimator: estimator)
+                        }
+                    }
+                    if estimator != nil && workout.totalVolumeKg > 0 { Text("·") }
+                    if workout.totalVolumeKg > 0 {
+                        Text("Volume \(Fmt.kg(workout.totalVolumeKg))")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(Theme.textTertiary)
             }
         }
     }
+}
 
-    /// "≈ 640 active kcal · Volume 1 160 kg"
-    private var footer: String {
-        var parts: [String] = []
-        if let estimator = profile.estimator(using: store) {
-            parts.append("≈ \(Fmt.number(Int(estimator.estimate(workout).kcal))) active kcal")
+/// Title, then a small icon after it.
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.title
+            configuration.icon.imageScale(.small)
         }
-        if workout.totalVolumeKg > 0 {
-            parts.append("Volume \(Fmt.kg(workout.totalVolumeKg))")
-        }
-        return parts.joined(separator: " · ")
     }
 }
 

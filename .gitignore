@@ -4,3 +4,6 @@ xcuserdata/
 DerivedData/
 build/
 Config/Secrets.xcconfig
+
+# Real data for EverythingAppTests/RealDataTests.swift: a backup export, never committed.
+RealData/

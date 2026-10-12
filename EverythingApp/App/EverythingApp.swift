@@ -29,6 +29,7 @@ struct EverythingApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.structuringService) private var service
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSplash = true
 
@@ -60,5 +61,6 @@ struct RootView: View {
                 Task { await appModel.refresh() }
             }
         }
+        .task { await appModel.entries.retitleSessionsLoggedInPieces(using: service) }
     }
 }

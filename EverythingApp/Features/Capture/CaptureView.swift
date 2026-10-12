@@ -296,10 +296,13 @@ struct CaptureView: View {
 
     private func save() {
         let rawText = structuredText
-        store.log(
+        let saved = store.log(
             drafts.map { LogEntry(id: $0.id, date: $0.date, rawText: rawText, payload: $0.payload) },
             keepingSeparate: Set(drafts.filter(\.separate).map(\.id))
         )
+        if !saved.appended.isEmpty {
+            Task { [store, service] in await store.retitle(saved.appended, using: service) }
+        }
         savedCount += 1
         dismiss()
     }

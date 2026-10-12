@@ -220,3 +220,61 @@ final class EntryStore {
         return nonRunWorkouts.count { $0.entry.date >= start }
     }
 }
+
+// MARK: Session titles
+
+extension EntryStore {
+    /// Sessions that grew from a new log get a title for the whole session; otherwise the
+    /// first log's ("Chest press") sticks. Titles the person set are kept, and so is a
+    /// session edited in the meantime. Returns the sessions as saved.
+    @discardableResult
+    func retitle(_ sessions: [LogEntry], using service: any StructuringService) async -> [LogEntry] {
+        var saved: [LogEntry] = []
+        for session in sessions {
+            let title = try? await service.title(for: session)
+            saved.append(title.map { rename(session, to: $0) } ?? session)
+        }
+        return saved
+    }
+
+    /// One-off: sessions logged in pieces before retitling existed kept their first piece's
+    /// title. Each piece's text is on its own line, so those are the multi-line ones. Tried
+    /// again on the next launch if the AI can't be reached.
+    func retitleSessionsLoggedInPieces(using service: any StructuringService, defaults: UserDefaults = .standard) async {
+        let key = "workouts.retitledSessionsLoggedInPieces"
+        guard !defaults.bool(forKey: key) else { return }
+        let grown = workouts.map(\.entry).filter { entry in
+            guard case .workout(let workout) = entry.payload else { return false }
+            return workout.titleIsCustom != true
+                && workout.exercises.count + workout.cardio.count > 1
+                && entry.rawText?.contains("\n") == true
+        }
+        for session in grown {
+            guard let title = try? await service.title(for: session) else { return }
+            rename(session, to: title)
+        }
+        defaults.set(true, forKey: key)
+    }
+
+    /// Saves the session under its new title, unless the person named it or it changed
+    /// while the title was being written.
+    @discardableResult
+    private func rename(_ session: LogEntry, to title: String?) -> LogEntry {
+        guard let title, case .workout(var workout) = session.payload, workout.titleIsCustom != true,
+              title != workout.title, entries.first(where: { $0.id == session.id })?.payload == session.payload
+        else { return session }
+        workout.title = title
+        var renamed = session
+        renamed.payload = .workout(workout)
+        update(renamed)
+        return renamed
+    }
+}
+
+private extension StructuringService {
+    /// Nil for anything but a workout the AI may name.
+    func title(for session: LogEntry) async throws -> String? {
+        guard case .workout(let workout) = session.payload, workout.titleIsCustom != true else { return nil }
+        return try await title(for: workout)
+    }
+}

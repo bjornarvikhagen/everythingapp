@@ -27,7 +27,10 @@ struct WorkoutFields: View {
         Section("Title") {
             TextField("Workout", text: Binding(
                 get: { workout.title ?? "" },
-                set: { workout.title = $0.isEmpty ? nil : $0 }
+                set: {
+                    workout.title = $0.isEmpty ? nil : $0
+                    workout.titleIsCustom = $0.isEmpty ? nil : true
+                }
             ))
         }
         .listRowBackground(Theme.surface)

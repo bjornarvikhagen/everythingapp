@@ -43,6 +43,23 @@ struct OpenAIStructuringService: StructuringService {
         return reply.workout
     }
 
+    func title(for workout: Workout) async throws -> String? {
+        let current = String(decoding: try JSONEncoder().encode(WireWorkout(workout)), as: UTF8.self)
+        let reply = try await client.json(
+            TitleReply.self,
+            system: Self.titleInstructions,
+            user: current,
+            schemaName: "workout_title",
+            schema: OpenAIClient.object(["title": ["type": "string"]])
+        )
+        let title = reply.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? nil : title
+    }
+
+    private struct TitleReply: Decodable {
+        let title: String
+    }
+
     private func userMessage(text: String, kind: EntryKind, photos: Int) -> String {
         let hint = kind == .auto
             ? "Decide the entry kinds yourself."
@@ -110,6 +127,13 @@ struct OpenAIStructuringService: StructuringService {
     means 2 sets of 10 reps at 34 kg; use weight_kg null for bodyweight moves; convert lbs \
     to kg. New exercise names are concise and in sentence case. For cardio, durations are \
     in minutes; effort is RPE 1–10 and pain_level 0–10, null when unknown.
+    """
+
+    private static let titleInstructions = """
+    You name one logged workout in a personal tracking app. You get the whole session as \
+    JSON, often logged a few exercises at a time. Reply with a short title that covers all \
+    of it, not just the first exercise: two to four words in sentence case, like "Pull + \
+    run", "Push day", "Chest + shoulders" or "Leg day".
     """
 
     // MARK: - Schema (strict mode: every property required, nullables via type unions)

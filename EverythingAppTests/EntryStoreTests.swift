@@ -166,6 +166,49 @@ struct SessionAppendTests {
         #expect(reopened.workouts.count == 1)
         #expect(reopened.workouts.first?.workout.exercises.count == 2)
     }
+
+    @Test func aGrownSessionIsRetitledForAllOfIt() async throws {
+        let start = TestData.evening(daysAgo: 1)
+        let store = EntryStore(entries: [workout("Chest press", at: start)])
+        let saved = store.log([workout("Shoulder press", at: start.addingTimeInterval(600))])
+        let renamed = await store.retitle(saved.appended, using: TitleStub(title: "Push day"))
+
+        #expect(renamed.first?.payload.title == "Push day")
+        #expect(store.workouts.first?.workout.title == "Push day")
+    }
+
+    @Test func aTitleThePersonSetIsKept() async throws {
+        let start = TestData.evening(daysAgo: 1)
+        var named = workout("Chest press", at: start)
+        named.payload = .workout(Workout(title: "Chest", titleIsCustom: true, exercises: [ExerciseEntry(name: "Chest press", sets: 3, reps: 10)]))
+        let store = EntryStore(entries: [named])
+        let saved = store.log([workout("Flyes", at: start.addingTimeInterval(600))])
+        await store.retitle(saved.appended, using: TitleStub(title: "Push day"))
+
+        #expect(store.workouts.first?.workout.title == "Chest")
+    }
+
+    @Test func sessionsAlreadyLoggedInPiecesAreRepairedOnce() async throws {
+        let start = TestData.evening(daysAgo: 1)
+        let store = EntryStore(entries: [workout("Chest press", at: start), workout("Rows", at: start.addingTimeInterval(-86_400))])
+        store.log([workout("Flyes", at: start.addingTimeInterval(600))])
+        let defaults = try #require(UserDefaults(suiteName: "tests-\(UUID().uuidString)"))
+
+        await store.retitleSessionsLoggedInPieces(using: TitleStub(title: "Push day"), defaults: defaults)
+        #expect(store.workouts.map(\.workout.title) == ["Push day", "Rows"])
+
+        await store.retitleSessionsLoggedInPieces(using: TitleStub(title: "Chest day"), defaults: defaults)
+        #expect(store.workouts.first?.workout.title == "Push day")
+    }
+}
+
+/// Names every session the same.
+private struct TitleStub: StructuringService {
+    let title: String
+    var name: String { "Stub" }
+    func structure(_ text: String, images: [Data], as kind: EntryKind) async throws -> [StructuredEntry] { [] }
+    func revise(_ workout: Workout, instruction: String) async throws -> Workout { workout }
+    func title(for workout: Workout) async throws -> String? { title }
 }
 
 @Suite("Editing a workout with AI")
@@ -194,6 +237,13 @@ struct WorkoutRevisionTests {
         #expect(revised.exercises[1].id == original.exercises[0].id)
         #expect(!original.exercises.map(\.id).contains(revised.exercises[2].id))
         #expect(revised.cardio[0].id == original.cardio[0].id)
+    }
+
+    @Test func aRetitleAskedForCountsAsThePersonsOwn() {
+        var retitled = original
+        retitled.title = "Back + run"
+        #expect(retitled.keepingIDs(of: original).titleIsCustom == true)
+        #expect(original.keepingIDs(of: original).titleIsCustom == nil)
     }
 
     @Test func changesListOnlyWhatMoved() {

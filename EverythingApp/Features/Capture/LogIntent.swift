@@ -23,10 +23,12 @@ struct LogAnythingIntent: AppIntent {
             LogEntry(date: min($0.date ?? now, now), rawText: text, payload: $0.payload)
         }
         // Writes to the same database the app reads; the app reloads when it next opens.
-        let saved = EntryStore.persistent().log(entries)
+        let store = EntryStore.persistent()
+        let saved = store.log(entries)
+        let appended = await store.retitle(saved.appended, using: service)
 
         let summary = (saved.added.map { "\($0.payload.title): \($0.payload.detail)" }
-            + saved.appended.map { "Added to \($0.payload.title), now \($0.payload.detail)" })
+            + appended.map { "Added to \($0.payload.title), now \($0.payload.detail)" })
             .joined(separator: ". ")
         return .result(dialog: "Logged. \(summary)")
     }

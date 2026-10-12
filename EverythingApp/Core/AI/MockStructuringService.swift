@@ -17,6 +17,9 @@ struct MockStructuringService: StructuringService {
     }
 
     /// Can only add: exercises and cardio it recognises in the instruction are appended.
+    /// Offline there's nothing better than the title the session already has.
+    func title(for workout: Workout) async throws -> String? { nil }
+
     func revise(_ workout: Workout, instruction: String) async throws -> Workout {
         try await Task.sleep(for: latency)
         var revised = workout

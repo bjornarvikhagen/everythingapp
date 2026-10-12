@@ -86,6 +86,9 @@ nonisolated enum RunType: String, Codable, CaseIterable, Identifiable {
 
 nonisolated struct Workout: Hashable, Codable {
     var title: String?
+    /// The person named it (in the editor or a prompt edit). Otherwise the title is the
+    /// AI's, and is rewritten when the session grows.
+    var titleIsCustom: Bool?
     var exercises: [ExerciseEntry] = []
     var cardio: [CardioEntry] = []
 
@@ -115,16 +118,24 @@ nonisolated struct Workout: Hashable, Codable {
     }
 
     /// This session with another one's exercises and cardio added after its own. Keeps
-    /// this title, if it has one.
+    /// this title, if it has one, unless only the other's was named by the person.
     func appending(_ other: Workout) -> Workout {
-        Workout(title: title ?? other.title, exercises: exercises + other.exercises, cardio: cardio + other.cardio)
+        let otherNamed = other.titleIsCustom == true && titleIsCustom != true
+        return Workout(
+            title: otherNamed ? other.title : title ?? other.title,
+            titleIsCustom: otherNamed ? true : titleIsCustom,
+            exercises: exercises + other.exercises,
+            cardio: cardio + other.cardio
+        )
     }
 
     /// A revision of this workout (e.g. from the LLM, which hands back fresh ids) with the
     /// ids of the rows it kept, so exercise history and run records still line up. Rows
-    /// are matched by exercise name or activity, in order.
+    /// are matched by exercise name or activity, in order. A changed title was asked for,
+    /// so it counts as the person's own.
     func keepingIDs(of original: Workout) -> Workout {
         var revised = self
+        revised.titleIsCustom = title != original.title ? true : original.titleIsCustom
         var exerciseIDs = original.exercises
         for index in revised.exercises.indices {
             let key = ExerciseHistory.key(for: revised.exercises[index].name)
